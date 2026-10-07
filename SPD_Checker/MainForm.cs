@@ -97,7 +97,7 @@ namespace SPD_Checker
         // ── UI Construction ──────────────────────────────────────────────────
         private void BuildUI()
         {
-            Text          = "DDR5 SPD Studio  v2.2";
+            Text          = "DDR5 SPD Studio  v2.3";
             Size          = new Size(1140, 730);
             MinimumSize   = new Size(900, 600);
             StartPosition = FormStartPosition.CenterScreen;
@@ -109,7 +109,7 @@ namespace SPD_Checker
             var lblTitle  = MakeLabel("DDR5 SPD Studio", new Font("Segoe UI", 14F, FontStyle.Bold),
                                       Color.White, DockStyle.Fill, ContentAlignment.MiddleLeft);
             lblTitle.Padding = new Padding(15, 0, 0, 0);
-            var lblVer = MakeLabel("v2.2  |  Ph.1~4 / XMP / SID",
+            var lblVer = MakeLabel("v2.3  |  Ph.1~4 / XMP / SID / DDR4",
                                    new Font("Segoe UI", 8F), Color.FromArgb(170, 195, 220),
                                    DockStyle.Right, ContentAlignment.MiddleCenter);
             lblVer.Width = 140;
@@ -600,7 +600,7 @@ namespace SPD_Checker
         {
             using (var dlg = new OpenFileDialog())
             {
-                dlg.Filter      = "SPD Files (*.sp5)|*.sp5|All files (*.*)|*.*";
+                dlg.Filter      = "SPD Files (*.sp5;*.txt)|*.sp5;*.txt|All files (*.*)|*.*";
                 dlg.Multiselect = true;
                 dlg.Title       = "Select SPD Files";
                 if (dlg.ShowDialog() == DialogResult.OK)
@@ -832,7 +832,8 @@ namespace SPD_Checker
         {
             foreach (string path in paths)
             {
-                if (path.EndsWith(".sp5", StringComparison.OrdinalIgnoreCase)
+                if ((path.EndsWith(".sp5", StringComparison.OrdinalIgnoreCase)
+                     || path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
                     && !_files.Contains(path))
                     _files.Add(path);
             }

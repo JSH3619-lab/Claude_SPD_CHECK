@@ -119,14 +119,20 @@ namespace SPD_Checker.Logic
             string name    = Path.GetFileNameWithoutExtension(originalPath);
             string ext     = Path.GetExtension(originalPath);
             string newPath = Path.Combine(dir, name + "_FIXED" + ext);
-            File.WriteAllText(newPath, SerializeToSp5(data), Encoding.ASCII);
+            File.WriteAllText(newPath, Serialize(originalPath, data), Encoding.ASCII);
             return newPath;
         }
 
         public static void SaveOverwrite(string originalPath, byte[] data)
         {
-            File.WriteAllText(originalPath, SerializeToSp5(data), Encoding.ASCII);
+            File.WriteAllText(originalPath, Serialize(originalPath, data), Encoding.ASCII);
         }
+
+        // .txt = DDR4 Writer 장비 형식(공백 구분) / 그 외 = .sp5 CSV
+        private static string Serialize(string path, byte[] data)
+            => string.Equals(Path.GetExtension(path), ".txt", StringComparison.OrdinalIgnoreCase)
+                ? Ddr4Fixer.SerializeToTxt(data)
+                : SerializeToSp5(data);
 
         // ── 유틸 ─────────────────────────────────────────────────────────────
         internal static void WriteLE16(byte[] data, int offset, int value)
@@ -141,9 +147,12 @@ namespace SPD_Checker.Logic
         // ── Fix 메인 ─────────────────────────────────────────────────────────
         public static byte[] ApplyFixes(byte[] original, string filePath)
         {
-            byte[] data      = (byte[])original.Clone();
             string nameNoExt = SpdParser.StripSuffix(
                                    Path.GetFileNameWithoutExtension(filePath));
+            if (Ddr4Checker.IsDdr4(nameNoExt))
+                return Ddr4Fixer.ApplyFixes(original, nameNoExt);
+
+            byte[] data      = (byte[])original.Clone();
             var f = SpdParser.ParsePartFields(nameNoExt);
 
             // P1: 고정값

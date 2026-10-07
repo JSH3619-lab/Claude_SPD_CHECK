@@ -35,19 +35,20 @@ namespace SPD_Checker.Logic
             string fileName  = Path.GetFileName(filePath);
             string nameNoExt = Path.GetFileNameWithoutExtension(filePath);
 
-            // ── 확장자 확인 (.sp5 전용) ──────────────────────────────────────
+            // ── 확장자 확인 (.sp5 / DDR4 Writer 장비 .txt) ─────────────────────
             string ext = Path.GetExtension(filePath);
-            if (!string.Equals(ext, ".sp5", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(ext, ".sp5", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase))
             {
                 results.Add(new CheckResult
                 {
                     FileName  = fileName,
                     CheckItem = "File Type",
-                    Expected  = ".sp5",
+                    Expected  = ".sp5 / .txt",
                     Actual    = string.IsNullOrEmpty(ext) ? "(확장자 없음)" : ext,
                     Pass      = false,
                     Status    = CheckStatus.Skip,
-                    Note      = "SPD 파일(.sp5)이 아님 — 검사 생략"
+                    Note      = "SPD 파일(.sp5/.txt)이 아님 — 검사 생략"
                 });
                 return results;
             }
@@ -75,6 +76,8 @@ namespace SPD_Checker.Logic
             }
 
             string partNumberFromName = SpdParser.StripSuffix(nameNoExt);
+            if (Ddr4Checker.IsDdr4(partNumberFromName))
+                return Ddr4Checker.Check(data, fileName, partNumberFromName);
             return CheckBytes(data, fileName, partNumberFromName);
         }
 

@@ -53,6 +53,7 @@
 | Rules | 규칙 설정 — 식별값(Module/DRAM Mfr, SPD Hub, PMIC) `rules.json` 외부화 + 읽기전용 뷰어(시작화면 `⚙ 규칙`, 전 모드 `Mode▾`). 편집은 rules.json 직접(재실행 반영). 인앱 편집기는 미구현(YAGNI). 향후: 인앱 편집/파트별 예외/타이밍 외부화 | ✅ 완료(P1 뷰어·P2 외부화) |
 | Perf | Check Run 병렬화 — 파일 검사 16개 동시(네트워크 지연 겹침). 네트워크 드라이브 154개 3776→2337ms. `[PERF]` 로그(검사·읽기/그리드 분리). 결과·순서 불변 | ✅ 완료 |
 | Ver | v2.2 — SID에서 Purchaser 제거 (2026-09-09 영업 공지, D5·D4 공통). 기존 `…BH` 등 SID는 레거시(PN FAIL → Fix 재기입) | ✅ 완료 (→ part_number_parsing.md) |
+| DDR4 | v2.3 — DDR4 Check/Fix (`Ddr4Checker`/`Ddr4Fixer`, 파일명 HEAD[2]='4' 분기, PGM 골격 유지). Writer 장비 `.txt`(공백 Hex 16/줄 LF) 읽기·저장. 신형(TAIL[5..6]=WE/TD)만 검증, 구형=레거시 Skip. 512B / MTB+FTB 타이밍(nCK 판정) / tRFC 다이별 / CRC 2구간 / Stepping 00 고정 / Hub·PMIC 없음 | ✅ 완료 (→ ddr4_spd_bytes.md) |
 
 ### XMP 3.0 검증 항목 (Phase XMP 세부)
 
@@ -91,6 +92,7 @@ C:\JSH_Folder\PGM\SPD_Check_PGM\
 │       ├── jesd400_bytes.md         ← JESD400-5C Byte 위치 + JEDEC ID 전체 참조
 │       ├── phase4_crc.md            ← Phase 4 CRC 설계 (구현 가이드 포함)
 │       ├── xmp_bytes.md             ← Intel XMP 3.0 전체 Byte 위치 참조
+│       ├── ddr4_spd_bytes.md        ← DDR4 SPD (JESD21-C Annex L R30) Byte 위치 + 확정 기준
 │       └── phase_editor_autogen.md  ← Editor / Auto-Gen 기획 + 진행 현황
 └── SPD_Checker\
     ├── SPD_Checker.csproj
@@ -106,6 +108,8 @@ C:\JSH_Folder\PGM\SPD_Check_PGM\
     │   ├── SpdChecker.cs            ← 핵심 검증 로직
     │   ├── SpdFixer.cs              ← FAIL 항목 자동 수정 로직
     │   ├── SpdParser.cs             ← 공유 타입·파싱·CRC·템플릿명 조립
+    │   ├── Ddr4Checker.cs           ← DDR4 검증 (기대값 함수 — Ddr4Fixer 공유)
+    │   ├── Ddr4Fixer.cs             ← DDR4 자동 수정 + .txt 직렬화
     │   ├── SpdAutoGen.cs            ← Auto-Gen 생성 로직
     │   ├── VerificationLogger.cs    ← 검증 이력 저장 (SHA256·CSV·Verified/ 복사)
     │   └── AppLogger.cs             ← 시스템 로그 (%LOCALAPPDATA%\SPD_Studio\logs\)
@@ -142,3 +146,4 @@ C:\JSH_Folder\PGM\SPD_Check_PGM\
 @.claude/docs/phase4_crc.md
 @.claude/docs/xmp_bytes.md
 @.claude/docs/phase_editor_autogen.md
+@.claude/docs/ddr4_spd_bytes.md
