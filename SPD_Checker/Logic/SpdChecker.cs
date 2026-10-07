@@ -190,8 +190,7 @@ namespace SPD_Checker.Logic
             // ── Phase 2: Manufacturer ID ─────────────────────────────────────
             results.Add(CheckModuleMfr(fileName, data));
             results.Add(CheckDramMfr(fileName, partNumberFromName, data));
-            results.Add(CheckFixedBlock(fileName, "SPD Hub", SPD_HUB_OFFSET, RulesConfig.SpdHub, data, "Byte 194~197 (0xC2~C5) | ANPEC API2201 고정값"));
-            results.Add(CheckFixedBlock(fileName, "PMIC",    PMIC0_OFFSET,   RulesConfig.Pmic,   data, "Byte 198~201 (0xC6~C9) | ANPEC APW8502 고정값"));
+            results.AddRange(CheckBom(fileName, partNumberFromName, data));
 
             // ── Phase 3: Part Content Validation ─────────────────────────────
             PartFields fields = SpdParser.ParsePartFields(partNumberFromName);
@@ -222,6 +221,9 @@ namespace SPD_Checker.Logic
                 results.AddRange(CheckSpeed(fileName, fields, data));
                 results.Add(CheckRank(fileName, fields, data));
                 results.Add(CheckModuleDensity(fileName, fields, data));
+                if (fields.DimmType == 'R')   // RDIMM: 2 sub-channel × (32bit + 8bit ECC) = 80bit
+                    results.Add(CheckFixedBlock(fileName, "Bus Width (ECC)", BUS_WIDTH_OFFSET, new byte[] { 0x32 }, data,
+                                                "Byte 235 (0x0EB) | RDIMM 2 sub-ch × (32+8 ECC)"));
             }
 
             // ── Phase 4: CRC ─────────────────────────────────────────────────
@@ -277,6 +279,36 @@ namespace SPD_Checker.Logic
         // Table 93 — Module Generic Device Info (오프셋만 유지; 값은 RulesConfig)
         private const int SPD_HUB_OFFSET = 194;   // 0xC2 (194~197: MfrID1/2, DevType, Rev)
         private const int PMIC0_OFFSET   = 198;   // 0xC6 (198~201)
+        private const int TS_OFFSET      = 210;   // 0xD2 (210~213)
+        private const int RCD_OFFSET     = 240;   // 0xF0 (240~243, RDIMM Annex A.3)
+        private const int BUS_WIDTH_OFFSET = 235; // 0xEB
+
+        // ── BOM 장치 ID (SPD Hub / PMIC / TS / RCD) — Special Code 1 × DIMM 기준 ──
+        // 파일명(PID)의 SC1로 기대값 결정. 미정의 조합은 Skip (값 확보 시 rules.json bom에 추가)
+        private static IEnumerable<CheckResult> CheckBom(string fileName, string pid, byte[] data)
+        {
+            char sc1    = SpdParser.GetSpecialCode1(pid);
+            char dimm   = pid != null && pid.Length > 3 ? char.ToUpperInvariant(pid[3]) : '?';
+            bool table1 = SpdParser.UsesBomTable1(pid);
+            var  rule   = RulesConfig.ResolveBom(sc1, dimm, table1);
+            string key  = $"SC1 '{sc1}' {(table1 ? "Table 1" : "Table 2")} / DIMM '{dimm}'";
+
+            if (rule == null)
+            {
+                foreach (var item in dimm == 'R' ? new[] { "SPD Hub", "PMIC", "Thermal Sensor", "RCD" } : new[] { "SPD Hub", "PMIC" })
+                    yield return new CheckResult
+                    {
+                        FileName = fileName, CheckItem = item, Expected = "기준 미정의", Actual = "-",
+                        Pass = false, Status = CheckStatus.Skip,
+                        Note = $"{key} — BOM 값 미등록 (rules.json bom 추가 필요)"
+                    };
+                yield break;
+            }
+            yield return CheckFixedBlock(fileName, "SPD Hub", SPD_HUB_OFFSET, rule.SpdHub, data, $"Byte 194~197 | {rule.Name} | {key}");
+            yield return CheckFixedBlock(fileName, "PMIC",    PMIC0_OFFSET,   rule.Pmic,   data, $"Byte 198~201 | {rule.Name} | {key}");
+            if (rule.Ts  != null) yield return CheckFixedBlock(fileName, "Thermal Sensor", TS_OFFSET,  rule.Ts,  data, $"Byte 210~213 | {rule.Name}");
+            if (rule.Rcd != null) yield return CheckFixedBlock(fileName, "RCD",            RCD_OFFSET, rule.Rcd, data, $"Byte 240~243 | {rule.Name}");
+        }
 
         // 식별 규칙 값(Module Mfr / DRAM Mfr / SPD Hub / PMIC)은 RulesConfig로 외부화됨.
         // 기본값: Module Mfr=07 25(RAmos) / DRAM Mfr: G,S=80CE H=80AD N=830B C=8A91 M=802C(+02B5 Spectek)
@@ -288,10 +320,18 @@ namespace SPD_Checker.Logic
             var rows = new List<string[]>
             {
                 new[] { "DRAM Type", "2", $"{(byte)0x12:X2}", "JESD400-5C · DDR5" },
-                new[] { "SPD Hub", "194~197", string.Join(" ", RulesConfig.SpdHub.Select(b => b.ToString("X2"))), "ANPEC API2201-B24" },
-                new[] { "PMIC", "198~201", string.Join(" ", RulesConfig.Pmic.Select(b => b.ToString("X2"))), "ANPEC APW8502CEQBI-TRG" },
+                new[] { "SPD Hub [SC1 0]", "194~197", string.Join(" ", RulesConfig.SpdHub.Select(b => b.ToString("X2"))), "ANPEC API2201-B24" },
+                new[] { "PMIC [SC1 0]", "198~201", string.Join(" ", RulesConfig.Pmic.Select(b => b.ToString("X2"))), "ANPEC APW8502CEQBI-TRG" },
                 new[] { "Module Mfr", "512~513", $"{RulesConfig.ModuleMfr[0]:X2} {RulesConfig.ModuleMfr[1]:X2}", "JEP-106 · RAmos" },
             };
+            string Hex(byte[] b) => b == null ? "-" : string.Join(" ", b.Select(x => x.ToString("X2")));
+            foreach (var kv in RulesConfig.Bom)
+            {
+                rows.Add(new[] { $"SPD Hub [SC1|DIMM {kv.Key}]", "194~197", Hex(kv.Value.SpdHub), kv.Value.Name });
+                rows.Add(new[] { $"PMIC [SC1|DIMM {kv.Key}]",    "198~201", Hex(kv.Value.Pmic),   kv.Value.Name });
+                if (kv.Value.Ts  != null) rows.Add(new[] { $"Thermal Sensor [{kv.Key}]", "210~213", Hex(kv.Value.Ts),  kv.Value.Name });
+                if (kv.Value.Rcd != null) rows.Add(new[] { $"RCD [{kv.Key}]",            "240~243", Hex(kv.Value.Rcd), kv.Value.Name });
+            }
             foreach (var kv in RulesConfig.DramMfr)
             {
                 string vals = string.Join(" / ", kv.Value.Select(c => $"{c.B1:X2} {c.B2:X2} ({c.Name})"));
@@ -341,6 +381,7 @@ namespace SPD_Checker.Logic
                 { 'S', 0x03 },   // SODIMM
                 { 'D', 0x02 },   // UDIMM
                 { 'G', 0x02 },   // Gaming UDIMM (JEDEC 동일)
+                { 'R', 0x01 },   // RDIMM (x80 288pin Registered)
             };
 
         private static readonly Dictionary<char, byte> DIE_DENSITY_MAP =
@@ -368,6 +409,7 @@ namespace SPD_Checker.Logic
                 { '5', 0x62 },   // 32 Bank / POD 1.1V  (8BG × 4B/BG)
                 { '6', 0x62 },   // 32 Bank / POD 1.35V (8BG × 4B/BG)
                 { '7', 0x62 },   // 32 Bank / POD 1.4V  (8BG × 4B/BG)
+                { '8', 0x62 },   // 32 Bank / POD 1.25V (8BG × 4B/BG)
             };
 
         private static readonly Dictionary<char, byte> RANK_MAP =
@@ -382,6 +424,7 @@ namespace SPD_Checker.Logic
             {
                 { "1G",  1 }, { "2G",  2 }, { "4G",  4 }, { "8G",  8 },
                 { "AG", 16 }, { "BG", 32 }, { "CG", 64 },
+                { "3G", 24 }, { "6G", 48 }, { "DG", 128 },
             };
 
         // ── Phase 3: Check Methods ───────────────────────────────────────────
@@ -420,7 +463,7 @@ namespace SPD_Checker.Logic
                 };
 
             bool   pass = actual == expected;
-            string name = f.DimmType == 'S' ? "SODIMM" : (f.DimmType == 'G' ? "Gaming UDIMM" : "UDIMM");
+            string name = f.DimmType == 'S' ? "SODIMM" : f.DimmType == 'G' ? "Gaming UDIMM" : f.DimmType == 'R' ? "RDIMM" : "UDIMM";
             return new CheckResult
             {
                 FileName  = fileName,

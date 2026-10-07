@@ -28,8 +28,11 @@ namespace SPD_Checker.Logic
         // 원본 파일은 비어 있어야 함 → 스테일 Lot 잔존 방지 위해 클린업. CRC 범위 밖(640 XMP 전).
         private const int VENDOR_AREA_OFFSET = 555;
         private const int VENDOR_AREA_LENGTH =  85;   // 555~639
-        private const int SPD_HUB_OFFSET     = 194;   // 값은 RulesConfig.SpdHub
-        private const int PMIC0_OFFSET       = 198;   // 값은 RulesConfig.Pmic
+        private const int SPD_HUB_OFFSET     = 194;   // 값은 RulesConfig.ResolveBom (Special Code 1 × DIMM)
+        private const int PMIC0_OFFSET       = 198;
+        private const int TS_OFFSET          = 210;
+        private const int RCD_OFFSET         = 240;   // RDIMM
+        private const int BUS_WIDTH_OFFSET   = 235;
 
         // ── XMP Byte Offsets ──────────────────────────────────────────────────
         private const int XMP_GLOBAL_BASE    = 640;
@@ -41,7 +44,7 @@ namespace SPD_Checker.Logic
         // ── Lookup Tables (SpdChecker와 동일 값 유지) ─────────────────────────
         private static readonly Dictionary<char, byte> DIMM_TYPE_MAP = new Dictionary<char, byte>
         {
-            { 'S', 0x03 }, { 'D', 0x02 }, { 'G', 0x02 },
+            { 'S', 0x03 }, { 'D', 0x02 }, { 'G', 0x02 }, { 'R', 0x01 },
         };
 
         private static readonly Dictionary<char, byte> DIE_DENSITY_MAP = new Dictionary<char, byte>
@@ -56,7 +59,7 @@ namespace SPD_Checker.Logic
 
         private static readonly Dictionary<char, byte> BANK_MAP = new Dictionary<char, byte>
         {
-            { '4', 0x42 }, { '5', 0x62 }, { '6', 0x62 }, { '7', 0x62 },
+            { '4', 0x42 }, { '5', 0x62 }, { '6', 0x62 }, { '7', 0x62 }, { '8', 0x62 },
         };
 
         private static readonly Dictionary<char, byte> RANK_MAP = new Dictionary<char, byte>
@@ -158,7 +161,7 @@ namespace SPD_Checker.Logic
             // P1: 고정값
             FixDramType(data);
             FixVddNominal(data);
-            FixDeviceInfo(data);   // SPD Hub / PMIC (ANPEC 고정값, CRC 범위 안 → CRC 전에)
+            FixDeviceInfo(data, nameNoExt);   // SPD Hub / PMIC / TS / RCD (SC1 기준, CRC 범위 안 → CRC 전에)
 
             if (f.Valid)
             {
@@ -169,6 +172,8 @@ namespace SPD_Checker.Logic
                 TryFixIoWidth(data, f.CompositionCode);
                 TryFixBankGroups(data, f.BankCode);
                 TryFixRank(data, f.RankCode);
+                if (f.DimmType == 'R' && data.Length > BUS_WIDTH_OFFSET)
+                    data[BUS_WIDTH_OFFSET] = 0x32;   // RDIMM 2 sub-ch × (32+8 ECC)
 
                 // P3: Speed 파생
                 if (f.SpeedCode != null)
@@ -203,12 +208,18 @@ namespace SPD_Checker.Logic
         // ── P1: 고정값 ────────────────────────────────────────────────────────
         private static void FixDramType(byte[] data)   => data[DRAM_TYPE_OFFSET] = 0x12;
 
-        // SPD Hub(194~197) / PMIC0(198~201) — ANPEC 고정값 (전 파트 공통)
-        private static void FixDeviceInfo(byte[] data)
+        // SPD Hub(194~197) / PMIC0(198~201) / TS(210~213) / RCD(240~243) — Special Code 1 × DIMM 기준.
+        // 기준 미정의 조합은 건드리지 않음 (원본 유지)
+        private static void FixDeviceInfo(byte[] data, string pid)
         {
-            if (data.Length <= PMIC0_OFFSET + 3) return;
-            Array.Copy(RulesConfig.SpdHub, 0, data, SPD_HUB_OFFSET, RulesConfig.SpdHub.Length);
-            Array.Copy(RulesConfig.Pmic,   0, data, PMIC0_OFFSET,   RulesConfig.Pmic.Length);
+            if (data.Length <= RCD_OFFSET + 3 || pid == null || pid.Length <= 3) return;
+            var rule = RulesConfig.ResolveBom(SpdParser.GetSpecialCode1(pid), pid[3], SpdParser.UsesBomTable1(pid));
+            if (rule == null) return;
+            void Put(byte[] v, int off) { if (v != null) Array.Copy(v, 0, data, off, v.Length); }
+            Put(rule.SpdHub, SPD_HUB_OFFSET);
+            Put(rule.Pmic,   PMIC0_OFFSET);
+            Put(rule.Ts,     TS_OFFSET);
+            Put(rule.Rcd,    RCD_OFFSET);
         }
         private static void FixVddNominal(byte[] data) => data[VDD_OFFSET]       = 0x00;
 

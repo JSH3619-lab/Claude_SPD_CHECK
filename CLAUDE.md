@@ -54,6 +54,7 @@
 | Perf | Check Run 병렬화 — 파일 검사 16개 동시(네트워크 지연 겹침). 네트워크 드라이브 154개 3776→2337ms. `[PERF]` 로그(검사·읽기/그리드 분리). 결과·순서 불변 | ✅ 완료 |
 | Ver | v2.2 — SID에서 Purchaser 제거 (2026-09-09 영업 공지, D5·D4 공통). 기존 `…BH` 등 SID는 레거시(PN FAIL → Fix 재기입) | ✅ 완료 (→ part_number_parsing.md) |
 | DDR4 | v2.3 — DDR4 Check/Fix (`Ddr4Checker`/`Ddr4Fixer`, 파일명 HEAD[2]='4' 분기, PGM 골격 유지). Writer 장비 `.txt`(공백 Hex 16/줄 LF) 읽기·저장. 신형(TAIL[5..6]=WE/TD)만 검증, 구형=레거시 Skip. 512B / MTB+FTB 타이밍(nCK 판정) / tRFC 다이별 / CRC 2구간 / Stepping 00 고정 / Hub·PMIC 없음 | ✅ 완료 (→ ddr4_spd_bytes.md) |
+| RDIMM | v2.4 — DIMM `R`(Byte3=01, Byte235=32 ECC) / Density 3G·6G·DG / Bank 8 / Speed CA(JEDEC 6000B, XMP 없음) / 자사 특수코드 Purchaser 오인식 수정 / SID 색상=PCB 코드 실제 색 / **Hub·PMIC·TS·RCD = Special Code 1 × DIMM 기준**(`RulesConfig.ResolveBom`, rules.json `identity.bom`). 미등록 조합(Table 1 등)=Skip | ✅ 완료 (→ part_number_parsing.md) |
 
 ### XMP 3.0 검증 항목 (Phase XMP 세부)
 
@@ -107,9 +108,10 @@ C:\JSH_Folder\PGM\SPD_Check_PGM\
     ├── Logic\
     │   ├── SpdChecker.cs            ← 핵심 검증 로직
     │   ├── SpdFixer.cs              ← FAIL 항목 자동 수정 로직
-    │   ├── SpdParser.cs             ← 공유 타입·파싱·CRC·템플릿명 조립
+    │   ├── SpdParser.cs             ← 공유 타입·파싱·CRC·템플릿명 조립·SID·Special Code 1
     │   ├── Ddr4Checker.cs           ← DDR4 검증 (기대값 함수 — Ddr4Fixer 공유)
     │   ├── Ddr4Fixer.cs             ← DDR4 자동 수정 + .txt 직렬화
+    │   ├── RulesConfig.cs           ← rules.json 식별값 + BOM(SC1×DIMM) 규칙
     │   ├── SpdAutoGen.cs            ← Auto-Gen 생성 로직
     │   ├── VerificationLogger.cs    ← 검증 이력 저장 (SHA256·CSV·Verified/ 복사)
     │   └── AppLogger.cs             ← 시스템 로그 (%LOCALAPPDATA%\SPD_Studio\logs\)

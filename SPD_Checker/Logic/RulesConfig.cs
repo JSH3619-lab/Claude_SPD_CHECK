@@ -16,6 +16,29 @@ namespace SPD_Checker.Logic
         public static byte[] Pmic      { get; private set; }   // 198~201
         public static Dictionary<char, (byte B1, byte B2, string Name)[]> DramMfr { get; private set; }
 
+        // Special Code 1(Table 2) × DIMM 별 BOM 장치 ID. 키 "SC1|DIMM" (DIMM '*' = 전 DIMM)
+        // SC1 Blank + 비 RDIMM = 위 SpdHub/Pmic(ANPEC). 미등록 조합 = 기준 미정의(Skip)
+        public static Dictionary<string, BomRule> Bom { get; private set; }
+
+        internal class BomRule
+        {
+            public string Name;
+            public byte[] SpdHub;   // 194~197
+            public byte[] Pmic;     // 198~201
+            public byte[] Ts;       // 210~213 (null = 검사 안 함)
+            public byte[] Rcd;      // 240~243 (RDIMM, null = 검사 안 함)
+        }
+
+        public static BomRule ResolveBom(char sc1, char dimm, bool table1)
+        {
+            if (table1) return null;                                     // Table 1(A100+ADATA) 값 미확보
+            dimm = char.ToUpperInvariant(dimm);
+            if (sc1 == '0' && dimm != 'R')
+                return new BomRule { Name = "Table2 0: anpec + anpec", SpdHub = SpdHub, Pmic = Pmic };
+            return Bom.TryGetValue($"{sc1}|{dimm}", out var r) ? r
+                 : Bom.TryGetValue($"{sc1}|*", out r) ? r : null;
+        }
+
         private static volatile bool _loaded;
         private static string ConfigPath => Path.Combine(AppContext.BaseDirectory, "rules.json");
 
@@ -72,11 +95,24 @@ namespace SPD_Checker.Logic
                     return (b[0], b[1], m.name);
                 }).ToArray();
             }
+            // bom 항목 없는 기존 rules.json → 코드 기본값 사용 (하위 호환)
+            Bom = new Dictionary<string, BomRule>(StringComparer.OrdinalIgnoreCase);
+            foreach (var x in dto.identity.bom ?? DefaultDto().identity.bom)
+                Bom[$"{x.sc1.ToUpperInvariant()}|{x.dimm.ToUpperInvariant()}"] = new BomRule
+                {
+                    Name   = x.name,
+                    SpdHub = ParseBytesOrNull(x.spdHub),
+                    Pmic   = ParseBytesOrNull(x.pmic),
+                    Ts     = ParseBytesOrNull(x.ts),
+                    Rcd    = ParseBytesOrNull(x.rcd),
+                };
         }
 
         private static byte[] ParseBytes(string hex) =>
             hex.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
                .Select(t => Convert.ToByte(t, 16)).ToArray();
+
+        private static byte[] ParseBytesOrNull(string hex) => string.IsNullOrWhiteSpace(hex) ? null : ParseBytes(hex);
 
         // 기본값 = 현재 하드코딩 값 (시드 소스, 단일 출처)
         private static Dto DefaultDto() => new Dto
@@ -95,6 +131,12 @@ namespace SPD_Checker.Logic
                     { "N", new[] { new MfrDto { id = "83 0B", name = "Nanya"    } } },
                     { "C", new[] { new MfrDto { id = "8A 91", name = "CXMT"     } } },
                     { "M", new[] { new MfrDto { id = "80 2C", name = "Micron" }, new MfrDto { id = "02 B5", name = "Spectek" } } },
+                },
+                bom = new List<BomDto>
+                {
+                    // SC1 'A' (Table 2) RDIMM — 샘플 실측 (SPD_DATA3, 2026-10): Montage SPD5118 / Richtek PMIC5010 / Montage TS5110 / Montage DDR5RCD02
+                    new BomDto { sc1 = "A", dimm = "R", name = "Table2 A: Richtek + Montage (RDIMM)",
+                                 spdHub = "86 32 80 15", pmic = "8A 8C 81 20", ts = "86 32 C1 20", rcd = "86 32 81 10" },
                 }
             }
         };
@@ -107,7 +149,18 @@ namespace SPD_Checker.Logic
             public string spdHub { get; set; }
             public string pmic { get; set; }
             public Dictionary<string, MfrDto[]> dramMfr { get; set; }
+            public List<BomDto> bom { get; set; }
         }
         private class MfrDto { public string id { get; set; } public string name { get; set; } }
+        private class BomDto
+        {
+            public string sc1 { get; set; }
+            public string dimm { get; set; }
+            public string name { get; set; }
+            public string spdHub { get; set; }
+            public string pmic { get; set; }
+            public string ts { get; set; }
+            public string rcd { get; set; }
+        }
     }
 }

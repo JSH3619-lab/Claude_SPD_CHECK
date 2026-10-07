@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace SPD_Checker.Logic
@@ -76,6 +77,8 @@ namespace SPD_Checker.Logic
                 { "CQ", new SpeedSpec { Name="DDR5-6400", TckPs=312, TckAvgMin=0x0138, CL=36, TrcdNck=44, TrpNck=44 } },
                 { "CR", new SpeedSpec { Name="DDR5-6800", TckPs=294, TckAvgMin=0x0126, CL=36, TrcdNck=44, TrpNck=44 } },
                 { "CS", new SpeedSpec { Name="DDR5-7200", TckPs=277, TckAvgMin=0x0115, CL=38, TrcdNck=46, TrpNck=46 } },
+                // CA = DDR5-6000 JEDEC 48/48/48 (Bank 8, 1.25V) — XMP 없음, JEDEC 영역을 CA 타이밍으로 검증
+                { "CA", new SpeedSpec { Name="DDR5-6000", TckPs=333, TckAvgMin=0x014D, CL=48, TrcdNck=48, TrpNck=48 } },
             };
 
         // 6000 이상 — XMP 활성 코드
@@ -86,7 +89,7 @@ namespace SPD_Checker.Logic
         // 각 컬럼: { 속도, 코드, CL-tRCD-tRP, tCK }.  6000↑(CM/CQ/CR/CS)는 XMP 프로파일 기준
         internal static List<string[]> GetTimingRules()
         {
-            var order = new[] { "QK", "WM", "CM", "CP", "CQ", "CR", "CS" };
+            var order = new[] { "QK", "WM", "CM", "CA", "CP", "CQ", "CR", "CS" };
             var rows = new List<string[]>();
             foreach (string code in order)
             {
@@ -265,7 +268,7 @@ namespace SPD_Checker.Logic
         //   HEAD: Sourcing TM→RM / BM→CM, 나머지 유지
         //   TAIL(첫 '-' ~ 둘째 '-' 이전) 위치 파싱:
         //     [0]IC [1]CompType [2]CompTest(제거) [3]SMT [4]Test [5][6]Speed
-        //     [7]PCB→색상(DDR5='B'/DDR4='G') [8]Vendor(제거)
+        //     [7]PCB→색상(PCB 실제 색: 초록 1·2·6='G' / 검정 3~5·7~9·A·B='B', 그 외=DDR4 'G'·DDR5 'B') [8]Vendor(제거)
         //     [9]Purchaser 이후(Purchaser·특수코드·0Y) 전부 제거
         //     (2026-09-09 영업 공지: 영업코드 Purchaser 구분자(H,V 등) 제거)
         //   형식 미달 시 null 반환 (호출부에서 PID로 fallback)
@@ -289,8 +292,11 @@ namespace SPD_Checker.Logic
             else if (src == "BM") src = "CM";
             string headOut = src + head.Substring(2);
 
-            // 색상: DRAM Type (HEAD[2]) — DDR5(R)='B'(검정), DDR4(4)='G'(초록)
-            char color = char.ToUpperInvariant(head[2]) == '4' ? 'G' : 'B';
+            // 색상: PCB 코드(tail[7])의 실제 색. 색 정보 없는 코드(0 No Ass'y, G/K Hammer)는 DRAM Type 기본값
+            char pcb   = char.ToUpperInvariant(tail[7]);
+            char color = "126".IndexOf(pcb) >= 0      ? 'G'
+                       : "345789AB".IndexOf(pcb) >= 0 ? 'B'
+                       : (char.ToUpperInvariant(head[2]) == '4' ? 'G' : 'B');
 
             var sb = new StringBuilder(12);
             sb.Append(tail[0]);                      // IC Brand
@@ -308,8 +314,8 @@ namespace SPD_Checker.Logic
 
         // ── Part 체계 자리별 허용값 (RAMOS DRAM PRODUCT PART 표 기준) ────────
         private const string ALLOW_DRAMTYPE = "4R";
-        private const string ALLOW_DIMM     = "SDGC";
-        private const string ALLOW_BANK     = "4567";
+        private const string ALLOW_DIMM     = "SDGCR";
+        private const string ALLOW_BANK     = "45678";
         private const string ALLOW_COMP     = "486";
         private const string ALLOW_DIE      = "48AHB";
         private const string ALLOW_RANK     = "012";
@@ -320,9 +326,8 @@ namespace SPD_Checker.Logic
         private const string ALLOW_TEST     = "0RTGYDL1245S";
         private const string ALLOW_PCB      = "0123456789ABGK";
         private const string ALLOW_VENDOR   = "SGBA";
-        private const string ALLOW_PURCH    = "0VHA";
         private static readonly HashSet<string> DENSITY_SET =
-            new HashSet<string>(StringComparer.Ordinal) { "1G", "2G", "4G", "8G", "AG", "BG", "CG" };
+            new HashSet<string>(StringComparer.Ordinal) { "1G", "2G", "4G", "8G", "AG", "3G", "BG", "6G", "CG", "DG" };
         // CompGen(#9)은 표가 'M,A,B,C,D,E,F,G…'로 열려 있어 A~Z 영문자 전체 허용
 
         // ── Part 체계 검증 (AutoGen 생성 차단용) ─────────────────────────────
@@ -344,9 +349,9 @@ namespace SPD_Checker.Logic
             if (f.Sourcing != "RM" && f.Sourcing != "TM" && f.Sourcing != "CM" && f.Sourcing != "BM")
                 return $"Sourcing '{f.Sourcing}' 무효 (RM/TM/CM/BM)";
             if (ALLOW_DRAMTYPE.IndexOf(f.DramTypeCode) < 0) return $"DRAM Type '{f.DramTypeCode}' 무효 (4/R)";
-            if (ALLOW_DIMM.IndexOf(f.DimmType) < 0)         return $"DIMM Type '{f.DimmType}' 무효 (S/D/G/C)";
+            if (ALLOW_DIMM.IndexOf(f.DimmType) < 0)         return $"DIMM Type '{f.DimmType}' 무효 (S/D/G/C/R)";
             if (!DENSITY_SET.Contains(f.DensityCode))       return $"Density '{f.DensityCode}' 무효";
-            if (ALLOW_BANK.IndexOf(f.BankCode) < 0)         return $"Bank/VDD '{f.BankCode}' 무효 (4/5/6/7)";
+            if (ALLOW_BANK.IndexOf(f.BankCode) < 0)         return $"Bank/VDD '{f.BankCode}' 무효 (4/5/6/7/8)";
             if (ALLOW_COMP.IndexOf(f.CompositionCode) < 0)  return $"Composition '{f.CompositionCode}' 무효 (4/8/6)";
             if (ALLOW_DIE.IndexOf(f.DieDensityCode) < 0)    return $"Die Density '{f.DieDensityCode}' 무효 (4/8/A/H/B)";
             if (ALLOW_RANK.IndexOf(f.RankCode) < 0)         return $"Rank '{f.RankCode}' 무효 (0/1/2)";
@@ -377,31 +382,55 @@ namespace SPD_Checker.Logic
             if (ALLOW_PCB.IndexOf(char.ToUpperInvariant(tail[7])) < 0)      return $"PCB '{tail[7]}' 무효";
             if (tail.Length >= 9 && ALLOW_VENDOR.IndexOf(char.ToUpperInvariant(tail[8])) < 0)
                 return $"Vendor '{tail[8]}' 무효 (S/G/B/A)";
-            if (tail.Length >= 10 && ALLOW_PURCH.IndexOf(char.ToUpperInvariant(tail[9])) < 0)
-                return $"Purchaser '{tail[9]}' 무효 (0/V/H/A)";
-
-            // Purchaser 규칙: 자사(RM/CM)=없어야 / 외주(TM/BM)=필수
-            bool third    = f.Sourcing == "TM" || f.Sourcing == "BM";
-            bool hasPurch = HasPurchaser(clean);   // {V,H,A}
-            if (third  && !hasPurch) return "외주(TM/BM) Part는 Purchaser(V/H/A) 자리가 필요합니다";
-            if (!third &&  hasPurch) return "자사(RM/CM) Part는 Purchaser가 없어야 합니다";
+            // Purchaser 규칙: 외주(TM/BM)=t[9] V/H/A 필수 / 자사(RM/CM)=t[9]~는 특수코드 자리.
+            // 자사에서 'A'는 Special Code 1(Table 2)과 겹쳐 특수코드로 해석, V/H는 특수코드에 없으므로 Purchaser → 차단
+            bool third = f.Sourcing == "TM" || f.Sourcing == "BM";
+            char t9    = tail.Length >= 10 ? char.ToUpperInvariant(tail[9]) : '\0';
+            if (third  && (t9 == '\0' || "VHA".IndexOf(t9) < 0)) return "외주(TM/BM) Part는 Purchaser(V/H/A) 자리가 필요합니다";
+            if (!third && (t9 == 'V' || t9 == 'H'))             return "자사(RM/CM) Part는 Purchaser가 없어야 합니다";
 
             if (BuildSid(clean) == null)
                 return "SID 변환 불가 — 체계 불일치";
             return null;
         }
 
-        // 후미 t[9] Purchaser 존재 여부 ({V,H,A})
-        private static bool HasPurchaser(string pid)
+        // ── Special Code 1 (BOM 구분: PMIC/SPD Hub/RCD/TS 조합) ──────────────
+        // 위치: 외주(TM/BM)=t[10] (Purchaser 다음) / 자사(RM/CM)=t[9] (Vendor 다음). Blank('0')는 생략 표기.
+        // 특수코드가 1글자뿐이고 Special Code 2에도 있는 글자(B, 1)면 SC2로 해석 (Generator 호환 규칙)
+        private const string SC1_CODES = "0AB12X";
+        private const string SC2_CODES = "RSBCM1";
+
+        public static char GetSpecialCode1(string pid)   // '0' = Blank
         {
-            int d1 = pid.IndexOf('-');
-            if (d1 < 0) return false;
-            string rest = pid.Substring(d1 + 1);
+            string tail = PidTail(pid, out string src);
+            int pos = (src == "TM" || src == "BM") ? 10 : 9;
+            if (tail.Length <= pos) return '0';
+            // "_FIXED" 같은 파일명 꼬리는 특수코드 아님 → 영숫자까지만
+            string sp = new string(tail.Substring(pos).TakeWhile(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            if (sp.Length == 0) return '0';
+            char c = sp[0];
+            if (SC1_CODES.IndexOf(c) < 0) return '0';
+            if (sp.Length == 1 && SC2_CODES.IndexOf(c) >= 0) return '0';
+            return c;
+        }
+
+        // BOM Table 1 적용 조건: Vendor=A(A100) 그리고 Purchaser=A(ADATA). 그 외 Table 2
+        public static bool UsesBomTable1(string pid)
+        {
+            string tail = PidTail(pid, out _);
+            return tail.Length >= 10 && char.ToUpperInvariant(tail[8]) == 'A' && char.ToUpperInvariant(tail[9]) == 'A';
+        }
+
+        // 접미사 제거 후 TAIL(첫 '-' ~ 둘째 '-' 이전) + Sourcing
+        private static string PidTail(string pid, out string sourcing)
+        {
+            string clean = StripSuffix((pid ?? "").Trim());
+            sourcing = clean.Length >= 2 ? clean.Substring(0, 2).ToUpperInvariant() : "";
+            int d1 = clean.IndexOf('-');
+            if (d1 < 0) return "";
+            string rest = clean.Substring(d1 + 1);
             int d2 = rest.IndexOf('-');
-            string tail = d2 >= 0 ? rest.Substring(0, d2) : rest;
-            if (tail.Length < 10) return false;
-            char p = char.ToUpperInvariant(tail[9]);
-            return p == 'V' || p == 'H' || p == 'A';
+            return d2 >= 0 ? rest.Substring(0, d2) : rest;
         }
 
         // ── 파일명 Grade Code 디폴트 부착 (-TN) ─────────────────────────────

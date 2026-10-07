@@ -124,7 +124,7 @@ namespace SPD_Checker.Forms
         // ── UI Construction ──────────────────────────────────────────────────
         private void BuildUI()
         {
-            Text          = "DDR5 SPD Studio — Editor  v2.3";
+            Text          = "DDR5 SPD Studio — Editor  v2.4";
             Size          = new Size(1240, 760);
             MinimumSize   = new Size(1000, 600);
             StartPosition = FormStartPosition.CenterScreen;
@@ -259,13 +259,13 @@ namespace SPD_Checker.Forms
             _sourcingCombo   = MakePartCombo(new[] { "RM", "TM", "CM", "BM" });
             AddPartInfoRow(grid, row++, "Sourcing",    _sourcingCombo);
 
-            _dimmTypeCombo   = MakePartCombo(new[] { "S (SODIMM)", "D (UDIMM)", "G (Gaming)", "C (Comp)" });
+            _dimmTypeCombo   = MakePartCombo(new[] { "S (SODIMM)", "D (UDIMM)", "G (Gaming)", "R (RDIMM)", "C (Comp)" });
             AddPartInfoRow(grid, row++, "DIMM Type",   _dimmTypeCombo);
 
-            _densityCombo    = MakePartCombo(new[] { "1G", "2G", "4G", "8G", "AG (16G)", "BG (32G)", "CG (64G)" });
+            _densityCombo    = MakePartCombo(new[] { "1G", "2G", "4G", "8G", "AG (16G)", "3G (24G)", "BG (32G)", "6G (48G)", "CG (64G)", "DG (128G)" });
             AddPartInfoRow(grid, row++, "Density",     _densityCombo);
 
-            _bankCombo       = MakePartCombo(new[] { "4 (16Bk/1.2V)", "5 (32Bk/1.1V)", "6 (32Bk/1.35V)", "7 (32Bk/1.4V)" });
+            _bankCombo       = MakePartCombo(new[] { "4 (16Bk/1.2V)", "5 (32Bk/1.1V)", "6 (32Bk/1.35V)", "7 (32Bk/1.4V)", "8 (32Bk/1.25V)" });
             AddPartInfoRow(grid, row++, "Bank/VDD",    _bankCombo);
 
             _compCombo       = MakePartCombo(new[] { "4 (X4)", "8 (X8)", "6 (X16)" });
@@ -280,7 +280,7 @@ namespace SPD_Checker.Forms
             _dramMfrCombo    = MakePartCombo(new[] { "S (Samsung)", "G (Samsung)", "H (Hynix)", "M (Micron)", "C (CXMT)", "N (Nanya)" });
             AddPartInfoRow(grid, row++, "DRAM Mfr",    _dramMfrCombo);
 
-            _speedCombo      = MakePartCombo(new[] { "QK (4800)", "WM (5600)", "CM (6000)", "CP (6400)", "CQ (6400)", "CR (6800)", "CS (7200)" });
+            _speedCombo      = MakePartCombo(new[] { "QK (4800)", "WM (5600)", "CM (6000)", "CA (6000)", "CP (6400)", "CQ (6400)", "CR (6800)", "CS (7200)" });
             AddPartInfoRow(grid, row++, "Speed",       _speedCombo);
 
             _sourcingCombo.SelectedIndexChanged   += (s, e) => OnFieldChanged("Sourcing",    _sourcingCombo);
@@ -962,6 +962,7 @@ namespace SPD_Checker.Forms
                 case "CQ": return bankCode == '6';
                 case "CR":
                 case "CS": return bankCode == '7';
+                case "CA": return bankCode == '8';
                 default:   return true;
             }
         }
@@ -1372,7 +1373,7 @@ namespace SPD_Checker.Forms
 
         private void UpdateTitle()
         {
-            Text = $"DDR5 SPD Studio — Editor  v2.3   —   {GetDisplayName()}{(_dirty ? "  *" : "")}";
+            Text = $"DDR5 SPD Studio — Editor  v2.4   —   {GetDisplayName()}{(_dirty ? "  *" : "")}";
         }
 
         private string GetDisplayName() =>
