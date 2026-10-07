@@ -224,6 +224,9 @@ namespace SPD_Checker.Logic
             // ── Phase 4: CRC ─────────────────────────────────────────────────
             results.AddRange(CheckCrc(fileName, data));
 
+            // ── 벤더 영역 클린 검사 (원본은 555~639 모두 0x00) ──────────────
+            results.Add(CheckVendorArea(fileName, data));
+
             // ── XMP 3.0 검증 (6000 이상 속도 코드 파트만) ────────────────────
             if (fields.Valid && fields.SpeedCode != null && SpdParser.XMP_SPEED_CODES.Contains(fields.SpeedCode))
                 results.AddRange(CheckXmp(fileName, fields, data));
@@ -264,6 +267,9 @@ namespace SPD_Checker.Logic
         private const int MODULE_MFR_OFFSET = 512;   // 0x200
         private const int DRAM_MFR_OFFSET   = 552;   // 0x228
         private const int DRAM_STEP_OFFSET  = 554;   // 0x22A
+        // 벤더 영역(Manufacturer's Specific Data) 555~639 — 원본은 0x00이어야 함
+        private const int VENDOR_AREA_OFFSET = 555;   // 0x22B
+        private const int VENDOR_AREA_LENGTH =  85;   // 555~639
 
         // Table 93 — Module Generic Device Info (오프셋만 유지; 값은 RulesConfig)
         private const int SPD_HUB_OFFSET = 194;   // 0xC2 (194~197: MfrID1/2, DevType, Rev)
@@ -769,6 +775,42 @@ namespace SPD_Checker.Logic
                 Pass      = pass,
                 Status    = pass ? CheckStatus.Pass : CheckStatus.Fail,
                 Note      = "Byte 510~511 (0x1FE~0x1FF) | CRC-16 poly=0x1021 over Byte 0~509"
+            };
+        }
+
+        // ── 벤더 영역 클린 검사 ───────────────────────────────────────────────
+        // 555~639 = 생산 SPD Writing 때 S/N·Lot No 기입 자리. 원본은 모두 0x00이어야 함.
+        // 0x00 아닌 값이 있으면 스테일 Lot No 잔존 → FAIL (Fix로 클린업).
+        private static CheckResult CheckVendorArea(string fileName, byte[] data)
+        {
+            if (data.Length < VENDOR_AREA_OFFSET + VENDOR_AREA_LENGTH)
+            {
+                return new CheckResult
+                {
+                    FileName  = fileName,
+                    CheckItem = "Vendor Area",
+                    Expected  = "-",
+                    Actual    = $"{data.Length} bytes",
+                    Pass      = true,
+                    Status    = CheckStatus.Skip,
+                    Note      = "파일 크기 부족 — 555~639 검사 생략"
+                };
+            }
+
+            int firstDirty = -1;
+            for (int i = 0; i < VENDOR_AREA_LENGTH; i++)
+                if (data[VENDOR_AREA_OFFSET + i] != 0x00) { firstDirty = VENDOR_AREA_OFFSET + i; break; }
+
+            bool pass = firstDirty < 0;
+            return new CheckResult
+            {
+                FileName  = fileName,
+                CheckItem = "Vendor Area",
+                Expected  = "555~639 = 00",
+                Actual    = pass ? "clean" : $"Byte {firstDirty}=0x{data[firstDirty]:X2}",
+                Pass      = pass,
+                Status    = pass ? CheckStatus.Pass : CheckStatus.Fail,
+                Note      = "생산 S/N·Lot No 자리 — 원본은 0x00 (Fix로 클린업)"
             };
         }
 

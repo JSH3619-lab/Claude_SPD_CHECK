@@ -24,6 +24,10 @@ namespace SPD_Checker.Logic
         private const int MODULE_MFR_OFFSET  = 512;
         private const int DRAM_MFR_OFFSET    = 552;
         private const int DRAM_STEP_OFFSET   = 554;
+        // 벤더 영역(Manufacturer's Specific Data): 생산 SPD Writing 때 S/N·Lot No 기입.
+        // 원본 파일은 비어 있어야 함 → 스테일 Lot 잔존 방지 위해 클린업. CRC 범위 밖(640 XMP 전).
+        private const int VENDOR_AREA_OFFSET = 555;
+        private const int VENDOR_AREA_LENGTH =  85;   // 555~639
         private const int SPD_HUB_OFFSET     = 194;   // 값은 RulesConfig.SpdHub
         private const int PMIC0_OFFSET       = 198;   // 값은 RulesConfig.Pmic
 
@@ -170,6 +174,9 @@ namespace SPD_Checker.Logic
                     data[DRAM_STEP_OFFSET] = SpdParser.BuildDramStepping(f);
             }
 
+            // 벤더 영역 클린업 (555~639) — 스테일 Lot No 잔존 제거. CRC 범위 밖.
+            CleanVendorArea(data);
+
             // JEDEC CRC — 항상 마지막
             RecalcJedecCrc(data);
 
@@ -195,6 +202,13 @@ namespace SPD_Checker.Logic
             Array.Copy(RulesConfig.Pmic,   0, data, PMIC0_OFFSET,   RulesConfig.Pmic.Length);
         }
         private static void FixVddNominal(byte[] data) => data[VDD_OFFSET]       = 0x00;
+
+        // 벤더 영역(555~639) 0x00 클린업 — 생산 SPD Writing 전 원본은 비어 있어야 함
+        private static void CleanVendorArea(byte[] data)
+        {
+            if (data.Length < VENDOR_AREA_OFFSET + VENDOR_AREA_LENGTH) return;
+            Array.Clear(data, VENDOR_AREA_OFFSET, VENDOR_AREA_LENGTH);
+        }
 
         // ── P2: 파일명 파생 ───────────────────────────────────────────────────
         private static void FixPartNumber(byte[] data, string partNo)
