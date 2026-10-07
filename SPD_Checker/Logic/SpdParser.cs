@@ -266,9 +266,10 @@ namespace SPD_Checker.Logic
         //   TAIL(첫 '-' ~ 둘째 '-' 이전) 위치 파싱:
         //     [0]IC [1]CompType [2]CompTest(제거) [3]SMT [4]Test [5][6]Speed
         //     [7]PCB→색상(DDR5='B'/DDR4='G') [8]Vendor(제거)
-        //     [9]Purchaser({V,H,A}만 유지) / 이후(특수코드·0Y) 전부 제거
+        //     [9]Purchaser 이후(Purchaser·특수코드·0Y) 전부 제거
+        //     (2026-09-09 영업 공지: 영업코드 Purchaser 구분자(H,V 등) 제거)
         //   형식 미달 시 null 반환 (호출부에서 PID로 fallback)
-        // 예: TMRDAG58A1A-NYWRRQK7GH0Y → RMRDAG58A1A-NYRRQKBH
+        // 예: TMRDAG58A1A-NYWRRQK7GH0Y → RMRDAG58A1A-NYRRQKB
         public static string BuildSid(string pid)
         {
             if (string.IsNullOrEmpty(pid)) return null;
@@ -300,12 +301,7 @@ namespace SPD_Checker.Logic
             sb.Append(tail[5]);                      // Speed[0]
             sb.Append(tail[6]);                      // Speed[1]
             sb.Append(color);                        // tail[7] PCB → 색상
-            // tail[8] Vendor → 제거
-            if (tail.Length >= 10)                   // tail[9] Purchaser
-            {
-                char p = char.ToUpperInvariant(tail[9]);
-                if (p == 'V' || p == 'H' || p == 'A') sb.Append(p);
-            }
+            // tail[8] Vendor 이후 → 제거
 
             return headOut + "-" + sb.ToString();
         }

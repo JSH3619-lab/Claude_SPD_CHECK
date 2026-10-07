@@ -63,19 +63,23 @@ Check 시 `BuildSid(파일명 PID)` 값과 Byte 521~550을 대조. Fix/Auto-Gen 
 | t[5]·t[6] | Speed (2자) | 유지 |
 | t[7] | PCB & Revision | **색상 치환**: DDR5(`R`)→`B`(검정) / DDR4(`4`)→`G`(초록) |
 | t[8] | Vendor | **제거** |
-| t[9] | Purchaser | `{V,H,A}`만 유지, 그 외(특수코드·`0Y`)·이후 전부 제거 |
+| t[9]~ | Purchaser·특수코드·`0Y` | **전부 제거** (v2.2~) |
 
 > TAIL 8자 미만이면 변환 불가 → null. PCB 색상은 HEAD[2](DRAM Type)로 판별.
 > 구형/신형 Part가 섞여도 t[0]~t[7](IC~PCB)는 고정 정렬이라 안전.
+> **v2.2 (2026-09-09 영업 공지 반영):** 영업코드에서 Purchaser 구분자(H, V 등) 제거 → SID에도 Purchaser 미기입. D5·D4 공통.
+> v2.1 이전 SID(`…BH`, `…BV` 등 Purchaser 포함)는 레거시 — Check 시 PN FAIL, Fix로 재기입.
+> SID 최대 길이 = HEAD 11 + `-` + 7 = **19자** → D4 Part Number(20자)에도 항상 수용.
 
 ### 검증 예시
 
 | PID (파일명) | SID (Byte 521~550) |
 |-------------|-------------------|
 | `RMRDAG58A1B-SPWRRWM7SB` | `RMRDAG58A1B-SPRRWMB` |
-| `TMRDAG58A1A-NZWRRWM7GH0Y` | `RMRDAG58A1A-NZRRWMBH` |
+| `TMRDAG58A1A-NZWRRWM7GH0Y` | `RMRDAG58A1A-NZRRWMB` |
 | `CMRDAG58A1P-CPWRWWM7G` | `CMRDAG58A1P-CPRWWMB` |
-| `TMRSAG58A1A-NYWRRQK7GH0Y` | `RMRSAG58A1A-NYRRQKBH` |
+| `TMRSAG58A1A-NYWRRQK7GH0Y` | `RMRSAG58A1A-NYRRQKB` |
+| `BMRDAG58A1B-MPARRQK9AA` | `CMRDAG58A1B-MPRRQKB` |
 
 ---
 

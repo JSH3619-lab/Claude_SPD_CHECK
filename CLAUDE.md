@@ -52,6 +52,7 @@
 | Hub/PMIC | SPD Hub(194~197)·PMIC(198~201) 고정값 검증 — ANPEC API2201-B24=`0B10 8000` / APW8502=`0B10 8244`. 과거 삼성 stale값(86 32/80 B3) → Check FAIL, Fix 자동 교정(CRC 범위 안이라 재계산). 전 파트 공통 고정 상수, 완전 일치 판정. Editor 표시 (→ jesd400_bytes.md) | ✅ 완료 |
 | Rules | 규칙 설정 — 식별값(Module/DRAM Mfr, SPD Hub, PMIC) `rules.json` 외부화 + 읽기전용 뷰어(시작화면 `⚙ 규칙`, 전 모드 `Mode▾`). 편집은 rules.json 직접(재실행 반영). 인앱 편집기는 미구현(YAGNI). 향후: 인앱 편집/파트별 예외/타이밍 외부화 | ✅ 완료(P1 뷰어·P2 외부화) |
 | Perf | Check Run 병렬화 — 파일 검사 16개 동시(네트워크 지연 겹침). 네트워크 드라이브 154개 3776→2337ms. `[PERF]` 로그(검사·읽기/그리드 분리). 결과·순서 불변 | ✅ 완료 |
+| Ver | v2.2 — SID에서 Purchaser 제거 (2026-09-09 영업 공지, D5·D4 공통). 기존 `…BH` 등 SID는 레거시(PN FAIL → Fix 재기입) | ✅ 완료 (→ part_number_parsing.md) |
 
 ### XMP 3.0 검증 항목 (Phase XMP 세부)
 
