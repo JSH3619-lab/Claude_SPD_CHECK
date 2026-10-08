@@ -97,7 +97,7 @@ namespace SPD_Checker
         // ── UI Construction ──────────────────────────────────────────────────
         private void BuildUI()
         {
-            Text          = "SPD Studio  v2.5";
+            Text          = "SPD Studio  v2.6";
             Size          = new Size(1140, 730);
             MinimumSize   = new Size(900, 600);
             StartPosition = FormStartPosition.CenterScreen;
@@ -109,7 +109,7 @@ namespace SPD_Checker
             var lblTitle  = MakeLabel("SPD Studio", new Font("Segoe UI", 14F, FontStyle.Bold),
                                       Color.White, DockStyle.Fill, ContentAlignment.MiddleLeft);
             lblTitle.Padding = new Padding(15, 0, 0, 0);
-            var lblVer = MakeLabel("v2.5  |  Ph.1~4 / XMP / SID / DDR4 / RDIMM",
+            var lblVer = MakeLabel("v2.6  |  Ph.1~4 / XMP / SID / DDR4 / RDIMM",
                                    new Font("Segoe UI", 8F), Color.FromArgb(170, 195, 220),
                                    DockStyle.Right, ContentAlignment.MiddleCenter);
             lblVer.Width = 140;

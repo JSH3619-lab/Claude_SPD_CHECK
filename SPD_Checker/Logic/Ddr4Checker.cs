@@ -50,7 +50,6 @@ namespace SPD_Checker.Logic
             (0,  0x23, "SPD 512B/384B 사용"),
             (1,  0x11, "SPD Rev 1.1"),
             (2,  0x0C, "DRAM Type DDR4"),
-            (6,  0x00, "Package Monolithic"),
             (7,  0x08, "tMAW/MAC"),
             (8,  0x00, "Reserved"),
             (9,  0x60, "hPPR+sPPR"),
@@ -95,11 +94,17 @@ namespace SPD_Checker.Logic
         }
 
         // ── 기대값 (Fixer 공유) — null = 기준 미정의 ─────────────────────────
+        // Comp A = x4→x8 럽쳐 (SPD상 x8)
         internal static int? WidthBits(char comp)
-            => comp switch { '4' => 4, '8' => 8, '6' => 16, _ => (int?)null };
+            => comp switch { '4' => 4, '8' => 8, 'A' => 8, '6' => 16, _ => (int?)null };
 
+        // 다이 1개 기준 용량 (X = 16Gb DDP → 8Gb 다이 / Y = 32Gb DDP → 16Gb 다이)
         internal static int? DieGb(char die)
-            => die switch { '4' => 4, '8' => 8, 'A' => 16, 'H' => 24, 'B' => 32, _ => (int?)null };
+            => die switch { '4' => 4, '8' => 8, 'A' => 16, 'H' => 24, 'B' => 32, 'X' => 8, 'Y' => 16, _ => (int?)null };
+
+        // Byte 6: DDP(X/Y) = 0x91 (Non-mono / 다이 2 / Multi-load) / 그 외 Monolithic 0x00
+        internal static bool IsDdp(char die) => die == 'X' || die == 'Y';
+        internal static byte ExpPackage(char die) => IsDdp(die) ? (byte)0x91 : (byte)0x00;
 
         internal static byte? ExpModuleType(char dimm)
             => dimm switch { 'D' => 0x02, 'G' => 0x02, 'S' => 0x03, _ => (byte?)null };
@@ -152,8 +157,10 @@ namespace SPD_Checker.Logic
             => dimm switch { 'D' => 0x11, 'G' => 0x11, 'S' => 0x0F, _ => (byte?)null };
 
         // Byte 130 Raw Card 종류 (bit7 + bits[4:0]). Rev(bits[6:5])는 PCB 차수라 검증 제외
-        internal static byte? ExpRawCard(char dimm, char comp, char rank)
+        internal static byte? ExpRawCard(char dimm, char comp, char rank, char die)
         {
+            if (IsDdp(die)) return null;   // DDP 대응 Raw Card 기준 미확보
+            if (comp == 'A') comp = '8';
             bool u = dimm == 'D' || dimm == 'G';
             return (u, comp, rank) switch
             {
@@ -247,7 +254,7 @@ namespace SPD_Checker.Logic
             // ── Block 0 고정값 ────────────────────────────────────────────────
             var bad = FIXED.Where(x => data[x.Offset] != x.Value)
                            .Select(x => $"B{x.Offset}=0x{data[x.Offset]:X2}(기대 {x.Value:X2} {x.Name})").ToList();
-            Add("Fixed Bytes", "Byte 0~2, 6~11, 13~17 고정값", bad.Count == 0 ? "OK" : string.Join(", ", bad),
+            Add("Fixed Bytes", "Byte 0~2, 7~11, 13~17 고정값", bad.Count == 0 ? "OK" : string.Join(", ", bad),
                 bad.Count == 0, "JEDEC + 레거시 131개 동일값");
 
             // ── 파트 유도값 ───────────────────────────────────────────────────
@@ -259,12 +266,13 @@ namespace SPD_Checker.Logic
             CheckByte("Module Type",      3,   ExpModuleType(f.DimmType), $"DIMM '{f.DimmType}' (D/G=02, S=03)");
             CheckByte("Density/Bank",     4,   ExpDensityBank(f.DieDensityCode, f.CompositionCode),
                       $"Die '{f.DieDensityCode}' / Comp '{f.CompositionCode}' (x16=2BG)");
+            CheckByte("Package Type",     6,   ExpPackage(f.DieDensityCode), $"Die '{f.DieDensityCode}' (X/Y=DDP 0x91, 그 외 0x00)");
             CheckByte("Addressing",       5,   ExpAddressing(f.DieDensityCode, f.CompositionCode), "Row/Column 주소 비트");
             CheckByte("Organization",     12,  ExpOrganization(f.RankCode, f.CompositionCode), $"Rank '{f.RankCode}' / Width");
             CheckByte("Module Height",    128, ExpHeight(f.DimmType), "UDIMM 0x11 / SODIMM 0x0F");
             CheckByte("Address Mirroring",131, ExpMirroring(f.RankCode), "2R=01 / 1R=00");
 
-            byte? rc = ExpRawCard(f.DimmType, f.CompositionCode, f.RankCode);
+            byte? rc = ExpRawCard(f.DimmType, f.CompositionCode, f.RankCode, f.DieDensityCode);
             if (rc == null) AddUndefined("Raw Card", "Byte 130 | 해당 구성 Raw Card 기준 없음");
             else Add("Raw Card", $"0x{rc:X2} (bit7+[4:0])", $"0x{data[130] & 0x9F:X2} (전체 0x{data[130]:X2})",
                      (data[130] & 0x9F) == rc, "Byte 130 | Rev(bits[6:5]) 제외");

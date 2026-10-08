@@ -124,7 +124,7 @@ namespace SPD_Checker.Forms
         // ── UI Construction ──────────────────────────────────────────────────
         private void BuildUI()
         {
-            Text          = "SPD Studio — Editor  v2.5";
+            Text          = "SPD Studio — Editor  v2.6";
             Size          = new Size(1240, 760);
             MinimumSize   = new Size(1000, 600);
             StartPosition = FormStartPosition.CenterScreen;
@@ -268,7 +268,7 @@ namespace SPD_Checker.Forms
             _bankCombo       = MakePartCombo(new[] { "4 (16Bk/1.2V)", "5 (32Bk/1.1V)", "6 (32Bk/1.35V)", "7 (32Bk/1.4V)", "8 (32Bk/1.25V)" });
             AddPartInfoRow(grid, row++, "Bank/VDD",    _bankCombo);
 
-            _compCombo       = MakePartCombo(new[] { "4 (X4)", "8 (X8)", "6 (X16)" });
+            _compCombo       = MakePartCombo(new[] { "4 (X4)", "8 (X8)", "6 (X16)", "A (X8 럽쳐)" });
             AddPartInfoRow(grid, row++, "Composition", _compCombo);
 
             _dieDensityCombo = MakePartCombo(new[] { "4 (4Gb)", "8 (8Gb)", "A (16Gb)", "H (24Gb)", "B (32Gb)" });
@@ -1384,7 +1384,7 @@ namespace SPD_Checker.Forms
 
         private void UpdateTitle()
         {
-            Text = $"SPD Studio — Editor  v2.5   —   {GetDisplayName()}{(_dirty ? "  *" : "")}";
+            Text = $"SPD Studio — Editor  v2.6   —   {GetDisplayName()}{(_dirty ? "  *" : "")}";
         }
 
         private string GetDisplayName() =>

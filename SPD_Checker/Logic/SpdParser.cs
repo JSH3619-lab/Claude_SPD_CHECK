@@ -316,8 +316,8 @@ namespace SPD_Checker.Logic
         private const string ALLOW_DRAMTYPE = "4R";
         private const string ALLOW_DIMM     = "SDGCR";
         private const string ALLOW_BANK     = "45678";
-        private const string ALLOW_COMP     = "486";
-        private const string ALLOW_DIE      = "48AHB";
+        private const string ALLOW_COMP     = "486A";   // A = X8 (x4→x8 럽쳐, Rev.32.1)
+        private const string ALLOW_DIE      = "48AHBXY"; // X = 16Gb DDP(8Gb×2) / Y = 32Gb DDP(16Gb×2), Rev.32.1
         private const string ALLOW_RANK     = "012";
         private const string ALLOW_IC       = "SGHMCN";
         private const string ALLOW_COMPTYPE = "PUNHMCDGTFEQWJAXYZ";
@@ -352,8 +352,10 @@ namespace SPD_Checker.Logic
             if (ALLOW_DIMM.IndexOf(f.DimmType) < 0)         return $"DIMM Type '{f.DimmType}' 무효 (S/D/G/C/R)";
             if (!DENSITY_SET.Contains(f.DensityCode))       return $"Density '{f.DensityCode}' 무효";
             if (ALLOW_BANK.IndexOf(f.BankCode) < 0)         return $"Bank/VDD '{f.BankCode}' 무효 (4/5/6/7/8)";
-            if (ALLOW_COMP.IndexOf(f.CompositionCode) < 0)  return $"Composition '{f.CompositionCode}' 무효 (4/8/6)";
-            if (ALLOW_DIE.IndexOf(f.DieDensityCode) < 0)    return $"Die Density '{f.DieDensityCode}' 무효 (4/8/A/H/B)";
+            if (ALLOW_COMP.IndexOf(f.CompositionCode) < 0)  return $"Composition '{f.CompositionCode}' 무효 (4/8/6/A)";
+            if (ALLOW_DIE.IndexOf(f.DieDensityCode) < 0)    return $"Die Density '{f.DieDensityCode}' 무효 (4/8/A/H/B/X/Y)";
+            if (f.DramTypeCode == 'R' && f.DieDensityCode == 'X')
+                return "Die Density 'X'(8Gb DDP)는 DDR4 전용 — DDR5에는 8Gb 다이 없음";
             if (ALLOW_RANK.IndexOf(f.RankCode) < 0)         return $"Rank '{f.RankCode}' 무효 (0/1/2)";
 
             // CompGen(#9): Sourcing(2)+core(8) 다음 자리 — A~Z 영문자만

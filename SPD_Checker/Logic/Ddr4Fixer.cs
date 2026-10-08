@@ -23,13 +23,14 @@ namespace SPD_Checker.Logic
 
             // 파트 유도값 (기준 미정의면 건드리지 않음)
             void Set(int off, byte? v) { if (v != null) data[off] = v.Value; }
+            data[6] = Ddr4Checker.ExpPackage(f.DieDensityCode);
             Set(3,   Ddr4Checker.ExpModuleType(f.DimmType));
             Set(4,   Ddr4Checker.ExpDensityBank(f.DieDensityCode, f.CompositionCode));
             Set(5,   Ddr4Checker.ExpAddressing(f.DieDensityCode, f.CompositionCode));
             Set(12,  Ddr4Checker.ExpOrganization(f.RankCode, f.CompositionCode));
             Set(128, Ddr4Checker.ExpHeight(f.DimmType));
             Set(131, Ddr4Checker.ExpMirroring(f.RankCode));
-            byte? rc = Ddr4Checker.ExpRawCard(f.DimmType, f.CompositionCode, f.RankCode);
+            byte? rc = Ddr4Checker.ExpRawCard(f.DimmType, f.CompositionCode, f.RankCode, f.DieDensityCode);
             if (rc != null) data[130] = (byte)((data[130] & 0x60) | rc.Value);   // Rev 유지
 
             // 타이밍 — 기대 nCK와 다를 때만 13.75ns로 기입

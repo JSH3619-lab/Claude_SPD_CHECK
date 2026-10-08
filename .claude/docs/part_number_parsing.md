@@ -13,8 +13,8 @@
 | 3 | 1 | DIMM Type | S=SODIMM / D=UDIMM(288) / G=Gaming UDIMM / R=RDIMM(x80 288) / C=Comp |
 | 4~5 | 1~2 | Module Density | 1G / 2G / 4G / 8G / AG=16GB / 3G=24GB / BG=32GB / 6G=48GB / CG=64GB / DG=128GB |
 | 다음 | 1 | Bank / VDD | 4=16Bank/1.2V / 5=32Bank/1.1V / 6=32Bank/1.35V / 7=32Bank/1.4V / 8=32Bank/1.25V |
-| 다음 | 1 | Composition | 4=X4 / 8=X8 / 6=X16 |
-| 다음 | 1 | Base Die Density | 4=4Gb / 8=8Gb / A=16Gb / H=24Gb / B=32Gb |
+| 다음 | 1 | Composition | 4=X4 / 8=X8 / 6=X16 / A=X8(x4→x8 럽쳐, SPD상 x8) |
+| 다음 | 1 | Base Die Density | 4=4Gb / 8=8Gb / A=16Gb / H=24Gb / B=32Gb / X=16Gb DDP(8Gb 다이×2) / Y=32Gb DDP(16Gb 다이×2) |
 | 다음 | 1 | Rank | 0=Comp / 1=1Rank / 2=2Rank |
 
 > **파싱 방법:** prefix(2) 제거 후 앞에서부터 순서대로 읽음.  
@@ -120,8 +120,8 @@ AutoGen 생성 전, Part Number가 체계에 맞는지 검사. **위반 시 생�
 | DIMM Type | S / D / G / C / R |
 | Density | 1G / 2G / 4G / 8G / AG / 3G / BG / 6G / CG / DG |
 | Bank/VDD | 4 / 5 / 6 / 7 / 8 |
-| Composition | 4 / 8 / 6 |
-| Die Density | 4 / 8 / A / H / B |
+| Composition | 4 / 8 / 6 / A |
+| Die Density | 4 / 8 / A / H / B / X / Y (X는 DDR4 전용 — DDR5 차단) |
 | Rank | 0 / 1 / 2 |
 | CompGen(#9) | A~Z (영문자 전체) |
 | IC Brand(t0) | S / G / H / M / C / N |

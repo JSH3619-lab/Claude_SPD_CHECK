@@ -56,6 +56,7 @@
 | DDR4 | v2.3 — DDR4 Check/Fix (`Ddr4Checker`/`Ddr4Fixer`, 파일명 HEAD[2]='4' 분기, PGM 골격 유지). Writer 장비 `.txt`(공백 Hex 16/줄 LF) 읽기·저장. 신형(TAIL[5..6]=WE/TD)만 검증, 구형=레거시 Skip. 512B / MTB+FTB 타이밍(nCK 판정) / tRFC 다이별 / CRC 2구간 / Stepping 00 고정 / Hub·PMIC 없음 | ✅ 완료 (→ ddr4_spd_bytes.md) |
 | RDIMM | v2.4 — DIMM `R`(Byte3=01, Byte235=32 ECC) / Density 3G·6G·DG / Bank 8 / Speed CA(JEDEC 6000B, XMP 없음) / 자사 특수코드 Purchaser 오인식 수정 / SID 색상=PCB 코드 실제 색 / **Hub·PMIC·TS·RCD = Special Code 1 × DIMM 기준**(`RulesConfig.ResolveBom`, rules.json `identity.bom`). 미등록 조합(Table 1 등)=Skip | ✅ 완료 (→ part_number_parsing.md) |
 | Ver | v2.5 — 프로그램명 `DDR5 SPD Studio` → **`SPD Studio`** (D4·D5·RDIMM 통합). Editor BOM 판정: 파일명 PID의 SID가 Byte 521~550과 같을 때만 PID로 SC1 판정(`GetBomPid`, Check·Auto-Fix 공통). RDIMM 템플릿 `TPL_RBG58A2_WM` / `TPL_RCG54A2_WM` (SPD_DATA\Templates, S/N 00) | ✅ 완료 |
+| Ver | v2.6 — Rev.32.1 DDP/럽쳐: Comp `A`=x8(x4→x8) / Die `X`=16Gb DDP·`Y`=32Gb DDP → DDR4 Byte 6=`91`(DDP)·`00`(SDP) 판정·Fix. DDR5 `X` 차단, `Y` 보류(Skip). Generator 정렬: Purchaser는 외주+V/H/A/0만 소비, RDIMM·Comp는 SC1 우선, Table 1은 외주만 | ✅ 완료 (→ ddr4_spd_bytes.md) |
 
 ### XMP 3.0 검증 항목 (Phase XMP 세부)
 

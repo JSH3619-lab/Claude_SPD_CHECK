@@ -54,7 +54,7 @@ namespace SPD_Checker.Logic
 
         private static readonly Dictionary<char, byte> IO_WIDTH_MAP = new Dictionary<char, byte>
         {
-            { '4', 0x00 }, { '8', 0x20 }, { '6', 0x40 },
+            { '4', 0x00 }, { '8', 0x20 }, { '6', 0x40 }, { 'A', 0x20 },
         };
 
         private static readonly Dictionary<char, byte> BANK_MAP = new Dictionary<char, byte>

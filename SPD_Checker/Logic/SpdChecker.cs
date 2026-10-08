@@ -401,6 +401,7 @@ namespace SPD_Checker.Logic
                 { '4', 0x00 },   // x4  bits[7:5]=000
                 { '8', 0x20 },   // x8  bits[7:5]=001
                 { '6', 0x40 },   // x16 bits[7:5]=010
+                { 'A', 0x20 },   // x8 (x4→x8 럽쳐)
             };
 
         private static readonly Dictionary<char, byte> BANK_MAP =
@@ -481,6 +482,14 @@ namespace SPD_Checker.Logic
         {
             byte actual = (byte)(data[DIE_DENSITY_OFFSET] & 0x1F);
 
+            // ponytail: DDR5 DDP(Y)는 Rank 계산 방식이 DDR4와 달라 실물 샘플 확보 전까지 보류
+            if (f.DieDensityCode == 'Y')
+                return new CheckResult
+                {
+                    FileName = fileName, CheckItem = "Die Density", Expected = "기준 미정의 (DDR5 DDP)",
+                    Actual = $"0x{actual:X2}", Pass = false, Status = CheckStatus.Skip,
+                    Note = "Byte 4 | DDR5 DDP 샘플 확보 후 반영"
+                };
             if (!DIE_DENSITY_MAP.TryGetValue(f.DieDensityCode, out byte expected))
                 return new CheckResult
                 {
