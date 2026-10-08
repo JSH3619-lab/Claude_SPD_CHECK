@@ -16,7 +16,7 @@ namespace SPD_Checker.Forms
 
         private void BuildUI()
         {
-            Text            = "DDR5 SPD Studio — 규칙 설정 (읽기전용)";
+            Text            = "SPD Studio — 규칙 설정 (읽기전용)";
             ClientSize      = new Size(680, 620);
             StartPosition   = FormStartPosition.CenterParent;
             Font            = new Font("Segoe UI", 9F);

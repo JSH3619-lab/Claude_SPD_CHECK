@@ -5,8 +5,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>SPD_Studio</AssemblyName>
     <RootNamespace>SPD_Checker</RootNamespace>
-    <AssemblyTitle>DDR5 SPD Studio</AssemblyTitle>
-    <AssemblyVersion>2.4.0.0</AssemblyVersion>
+    <AssemblyTitle>SPD Studio</AssemblyTitle>
+    <AssemblyVersion>2.5.0.0</AssemblyVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 </Project>
