@@ -395,30 +395,46 @@ namespace SPD_Checker.Logic
         }
 
         // ── Special Code 1 (BOM 구분: PMIC/SPD Hub/RCD/TS 조합) ──────────────
-        // 위치: 외주(TM/BM)=t[10] (Purchaser 다음) / 자사(RM/CM)=t[9] (Vendor 다음). Blank('0')는 생략 표기.
-        // 특수코드가 1글자뿐이고 Special Code 2에도 있는 글자(B, 1)면 SC2로 해석 (Generator 호환 규칙)
-        private const string SC1_CODES = "0AB12X";
-        private const string SC2_CODES = "RSBCM1";
+        // RamosPartGenerator ParseModuleFullPart와 동일 규칙 (v1.5.2, e20d654):
+        //  - Vendor(t[8]) 다음부터 특수코드 영역. Purchaser는 외주(TM/BM)이고 V/H/A/0일 때만 소비
+        //  - Table 1 = Vendor A + Purchaser A (외주만) / 그 외 Table 2. 테이블별 SC1 코드 집합
+        //  - 1글자뿐이고 SC2에도 있는 글자면 SC2로 해석. 단 SC1 필수 DIMM(Table 2의 R=A/B, C=X)은 SC1 우선
+        private const string SC1_TABLE1 = "012X";
+        private const string SC1_TABLE2 = "0ABX";
+        private const string SC2_CODES  = "RSBCM1";
 
         public static char GetSpecialCode1(string pid)   // '0' = Blank
         {
-            string tail = PidTail(pid, out string src);
-            int pos = (src == "TM" || src == "BM") ? 10 : 9;
-            if (tail.Length <= pos) return '0';
-            // "_FIXED" 같은 파일명 꼬리는 특수코드 아님 → 영숫자까지만
-            string sp = new string(tail.Substring(pos).TakeWhile(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            string sp = SpecialArea(pid, out bool table1, out char dimm);
             if (sp.Length == 0) return '0';
             char c = sp[0];
-            if (SC1_CODES.IndexOf(c) < 0) return '0';
-            if (sp.Length == 1 && SC2_CODES.IndexOf(c) >= 0) return '0';
+            if ((table1 ? SC1_TABLE1 : SC1_TABLE2).IndexOf(c) < 0) return '0';
+            bool required = !table1 && (dimm == 'R' || dimm == 'C');
+            if (!required && sp.Length == 1 && SC2_CODES.IndexOf(c) >= 0) return '0';
             return c;
         }
 
-        // BOM Table 1 적용 조건: Vendor=A(A100) 그리고 Purchaser=A(ADATA). 그 외 Table 2
         public static bool UsesBomTable1(string pid)
         {
-            string tail = PidTail(pid, out _);
-            return tail.Length >= 10 && char.ToUpperInvariant(tail[8]) == 'A' && char.ToUpperInvariant(tail[9]) == 'A';
+            SpecialArea(pid, out bool table1, out _);
+            return table1;
+        }
+
+        // Purchaser 소비 후 남은 특수코드 문자열. "_FIXED" 같은 파일명 꼬리는 제외(영숫자까지만)
+        private static string SpecialArea(string pid, out bool table1, out char dimm)
+        {
+            string tail = PidTail(pid, out string src);
+            string clean = StripSuffix((pid ?? "").Trim());
+            dimm = clean.Length >= 4 ? char.ToUpperInvariant(clean[3]) : '?';
+            table1 = false;
+            if (tail.Length <= 9) return "";
+            string sp = new string(tail.Substring(9).TakeWhile(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            if ((src == "TM" || src == "BM") && sp.Length > 0 && "VHA0".IndexOf(sp[0]) >= 0)
+            {
+                table1 = char.ToUpperInvariant(tail[8]) == 'A' && sp[0] == 'A';
+                sp = sp.Substring(1);
+            }
+            return sp;
         }
 
         // 접미사 제거 후 TAIL(첫 '-' ~ 둘째 '-' 이전) + Sourcing

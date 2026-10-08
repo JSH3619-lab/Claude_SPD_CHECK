@@ -91,9 +91,10 @@ Check 시 `BuildSid(파일명 PID)` 값과 Byte 521~550을 대조. Fix/Auto-Gen 
 
 | 항목 | 규칙 |
 |------|------|
-| SC1 위치 | 외주(TM/BM) = t[10] (Purchaser 다음) / 자사(RM/CM) = t[9] (Vendor 다음). Blank(`0`)는 생략 |
-| 1글자 모호 | 특수코드가 1글자뿐이고 SC2에도 있는 글자(`B`, `1`)면 SC2로 해석 (Generator 호환) |
-| Table 선택 | Vendor=`A` + Purchaser=`A` → Table 1, 그 외 Table 2 |
+| SC1 위치 | Vendor(t[8]) 다음. 외주(TM/BM)이고 t[9]가 V/H/A/0이면 Purchaser로 소비 후 다음 글자 (v2.6, Generator `ParseModuleFullPart` 동일). Blank(`0`)는 생략 |
+| 1글자 모호 | 특수코드가 1글자뿐이고 SC2에도 있는 글자(`B`, `1`)면 SC2로 해석. **단 SC1 필수 DIMM(Table 2: R=A/B, C=X)은 SC1 우선** (v2.6) |
+| SC1 코드 | Table 1 = 1/2/X (Blank=MPS+Renesas) / Table 2 = A/B/X |
+| Table 선택 | **외주(TM/BM)** + Vendor=`A` + Purchaser=`A` → Table 1, 그 외 Table 2 (v2.6: 자사 `…AA`는 Table 2) |
 | 기대값 | SC1 Blank + 비RDIMM = ANPEC (`rules.json identity.spdHub/pmic`). 그 외는 `rules.json identity.bom` (`sc1`·`dimm`·`spdHub`·`pmic`·`ts`·`rcd`) |
 | 미등록 조합 | Check = **Skip(기준 미정의)**, Fix = 원본 유지 |
 
