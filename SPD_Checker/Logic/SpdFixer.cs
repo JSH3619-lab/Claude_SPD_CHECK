@@ -148,7 +148,8 @@ namespace SPD_Checker.Logic
             => data[offset] | (data[offset + 1] << 8);
 
         // ── Fix 메인 ─────────────────────────────────────────────────────────
-        public static byte[] ApplyFixes(byte[] original, string filePath)
+        // bomPid: BOM(SC1) 판정용 PID (Editor가 SID 기반 가상 경로로 호출할 때 파일명 PID 전달)
+        public static byte[] ApplyFixes(byte[] original, string filePath, string bomPid = null)
         {
             string nameNoExt = SpdParser.StripSuffix(
                                    Path.GetFileNameWithoutExtension(filePath));
@@ -161,7 +162,7 @@ namespace SPD_Checker.Logic
             // P1: 고정값
             FixDramType(data);
             FixVddNominal(data);
-            FixDeviceInfo(data, nameNoExt);   // SPD Hub / PMIC / TS / RCD (SC1 기준, CRC 범위 안 → CRC 전에)
+            FixDeviceInfo(data, bomPid ?? nameNoExt);   // SPD Hub / PMIC / TS / RCD (SC1 기준, CRC 범위 안 → CRC 전에)
 
             if (f.Valid)
             {

@@ -685,7 +685,7 @@ namespace SPD_Checker.Forms
             // 실시간 검증: 현재 byte[]를 SpdChecker로 돌려서 CheckItem→Result 매핑
             string partNo = SpdParser.StripSuffix(_info.PartNumberAscii ?? "");
             var resultsList = SpdChecker.CheckBytes(
-                _data, GetDisplayName(), partNo, skipFilenameChecks: true);
+                _data, GetDisplayName(), partNo, skipFilenameChecks: true, bomPid: GetBomPid());
             _checkResults.Clear();
             foreach (var r in resultsList)
                 if (!_checkResults.ContainsKey(r.CheckItem))
@@ -724,6 +724,17 @@ namespace SPD_Checker.Forms
             UpdatePidSidLabel();
             UpdateStatusBar();
             UpdateTitle();
+        }
+
+        // ── BOM(Special Code 1) 판정용 PID ─────────────────────────────────────
+        // SPD 안의 SID에는 특수코드가 없어 BOM 판정 불가 → 파일명 PID 사용.
+        // 단, 파일명 PID의 SID가 현재 Byte 521~550과 같을 때만 (Part Info로 파트를 바꿨으면 파일명이 옛 값이므로 미사용)
+        private string GetBomPid()
+        {
+            if (_filePath == null) return null;
+            string pid = SpdParser.StripSuffix(Path.GetFileNameWithoutExtension(_filePath));
+            string sid = SpdParser.BuildSid(pid);
+            return sid != null && string.Equals(sid, GetPartNumberFromBytes(), StringComparison.OrdinalIgnoreCase) ? pid : null;
         }
 
         // ── PID(파일명) / SID(Byte 521~550) 라벨 갱신 ────────────────────────
@@ -1109,7 +1120,7 @@ namespace SPD_Checker.Forms
 
             try
             {
-                byte[] fixedData = SpdFixer.ApplyFixes(_data, virtualPath);
+                byte[] fixedData = SpdFixer.ApplyFixes(_data, virtualPath, GetBomPid());
 
                 int changed = 0;
                 for (int i = 0; i < _data.Length && i < fixedData.Length; i++)

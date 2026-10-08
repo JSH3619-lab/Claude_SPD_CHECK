@@ -83,9 +83,10 @@ namespace SPD_Checker.Logic
 
         // ── byte[] 단위 검증 (Editor 실시간 검증 / Auto-Gen 사후 검증 등) ────
         // skipFilenameChecks: true → 파일명 기반 검사(Mfr 라우팅/Prefix/Part No) 생략
+        // bomPid: BOM(SC1) 판정용 PID. Editor처럼 partNumberFromName이 SID(특수코드 없음)일 때 파일명 PID 전달
         public static List<CheckResult> CheckBytes(
             byte[] data, string fileName, string partNumberFromName,
-            bool skipFilenameChecks = false)
+            bool skipFilenameChecks = false, string bomPid = null)
         {
             var results = new List<CheckResult>();
 
@@ -190,7 +191,7 @@ namespace SPD_Checker.Logic
             // ── Phase 2: Manufacturer ID ─────────────────────────────────────
             results.Add(CheckModuleMfr(fileName, data));
             results.Add(CheckDramMfr(fileName, partNumberFromName, data));
-            results.AddRange(CheckBom(fileName, partNumberFromName, data));
+            results.AddRange(CheckBom(fileName, bomPid ?? partNumberFromName, data));
 
             // ── Phase 3: Part Content Validation ─────────────────────────────
             PartFields fields = SpdParser.ParsePartFields(partNumberFromName);
