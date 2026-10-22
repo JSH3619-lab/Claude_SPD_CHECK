@@ -66,7 +66,7 @@ namespace SPD_Checker.Forms
         // ── UI Construction ──────────────────────────────────────────────────
         private void BuildUI()
         {
-            Text          = "SPD Studio — Auto-Gen  v2.6";
+            Text          = $"SPD Studio — Auto-Gen  v{Application.ProductVersion}";
             Size          = new Size(900, 700);
             MinimumSize   = new Size(720, 560);
             StartPosition = FormStartPosition.CenterScreen;

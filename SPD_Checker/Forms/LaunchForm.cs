@@ -41,7 +41,7 @@ namespace SPD_Checker.Forms
             };
             header.Controls.Add(new Label
             {
-                Text      = "SPD Studio  v2.6",
+                Text      = $"SPD Studio  v{Application.ProductVersion}",
                 Font      = new Font("Segoe UI", 16F, FontStyle.Bold),
                 ForeColor = Color.White,
                 Dock      = DockStyle.Fill,

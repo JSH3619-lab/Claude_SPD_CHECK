@@ -14,6 +14,17 @@
 3. **양쪽 경로 모두 수정 필수:** 워크트리(`.claude/worktrees/...`)에만 수정하면 `C:\JSH_Folder\PGM\SPD_Check_PGM`에 반영 안 됨. 항상 main 경로 직접 수정 또는 머지.
 4. **빌드 명령:** `dotnet build C:\JSH_Folder\PGM\SPD_Check_PGM\SPD_Checker\SPD_Checker.csproj -c Debug`
 
+### 1-1. 버전·커밋·빌드 (2026-10-22~, TFTP64·RamosPartGenerator·DRAM_SLT_PGM과 통일)
+
+- **버전 (SemVer)**: MAJOR = 기존 판정·파일 형식 호환 깨짐 (예: v2.0 SID 도입으로 PASS→FAIL) / MINOR = 기능·화면·명령 추가 / PATCH = 수정·문구·기존 규칙 보완. 기능 추가·보완·삭제 시 반드시 올린다.
+- **단일 출처**: csproj 4개 값 `<Version>`·`<AssemblyVersion>`·`<FileVersion>`·`<InformationalVersion>`를 **`SPD_Checker.csproj`와 `SPD_Studio.Cli\SPD_Studio.Cli.csproj` 둘 다 같은 값**으로. 창 제목·exe 속성·시작 로그는 `Application.ProductVersion`(InformationalVersion)에서 자동 반영 — 코드에 버전 문자열을 쓰지 않는다.
+- **CHANGELOG**: 루트 `CHANGELOG.md` 맨 위에 `## X.Y.Z - YYYY-MM-DD` 절 추가 + 아래 Phase 표에 `Ver` 행.
+- **커밋**: `feat:`/`fix:`/`chore:` + 한국어 제목, 버전이 오른 커밋은 끝에 `(vX.Y.Z)`. 커밋 후 태그 `vX.Y.Z`. **커밋·태그는 사용자 확인 후, 원격 push(커밋·태그)는 별도 승인 후에만.**
+- **빌드·exe**: 코드 변경 배치 끝에 두 exe를 `publish\`에 단일 exe(self-contained, 런타임 불필요)로 재빌드한다(문서만 변경 시 제외). 사용자는 이 exe로 직접 확인한다.
+  - `dotnet publish SPD_Checker\SPD_Checker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish` → `publish\SPD_Studio.exe`
+  - 같은 옵션으로 `SPD_Studio.Cli\SPD_Studio.Cli.csproj` → `publish\SPD_Studio.Cli.exe` (GUI와 같은 `publish\rules.json` 공유)
+  - 확인: exe 속성(파일 버전)·창 제목이 올린 버전과 일치
+
 ---
 
 ## 2. 에이전트 모델 운영 전략
@@ -57,6 +68,9 @@
 | RDIMM | v2.4 — DIMM `R`(Byte3=01, Byte235=32 ECC) / Density 3G·6G·DG / Bank 8 / Speed CA(JEDEC 6000B, XMP 없음) / 자사 특수코드 Purchaser 오인식 수정 / SID 색상=PCB 코드 실제 색 / **Hub·PMIC·TS·RCD = Special Code 1 × DIMM 기준**(`RulesConfig.ResolveBom`, rules.json `identity.bom`). 미등록 조합(Table 1 등)=Skip | ✅ 완료 (→ part_number_parsing.md) |
 | Ver | v2.5 — 프로그램명 `DDR5 SPD Studio` → **`SPD Studio`** (D4·D5·RDIMM 통합). Editor BOM 판정: 파일명 PID의 SID가 Byte 521~550과 같을 때만 PID로 SC1 판정(`GetBomPid`, Check·Auto-Fix 공통). RDIMM 템플릿 `TPL_RBG58A2_WM` / `TPL_RCG54A2_WM` (SPD_DATA\Templates, S/N 00) | ✅ 완료 |
 | Ver | v2.6 — Rev.32.1 DDP/럽쳐: Comp `A`=x8(x4→x8) / Die `X`=16Gb DDP·`Y`=32Gb DDP → DDR4 Byte 6=`91`(DDP)·`00`(SDP) 판정·Fix. DDR5 `X` 차단, `Y` 보류(Skip). Generator 정렬: Purchaser는 외주+V/H/A/0만 소비, RDIMM·Comp는 SC1 우선, Table 1은 외주만 | ✅ 완료 (→ ddr4_spd_bytes.md) |
+| CLI | v2.7 — 헤드리스 CLI `SPD_Studio.Cli` (DRAM_Part_Agent 도구 호출용, 로직 공유·GUI 무변경). `check`/`fix --pid --out`/`autogen` + `--dry-run`·`--json`, 종료 코드 0/1/2. fix는 출력 파일 존재 시 거부(원본 덮어쓰기 없음). DDR4 생성 경로 = 레거시 원본 + 신규 PID Fix | ✅ 완료 (→ CHANGELOG.md) |
+| Editor | v2.7 — Editor DDR4 지원: Byte 2=`0C` 분기, 512B·DDR4 Key Byte 25그룹·2구간 CRC·`.txt` 열기/저장. 검증·Auto-Fix는 파일명 PID 기준(SID로는 DDR4 위치 파싱 불가). DDR4 Part Info 편집은 비활성 | ✅ 완료 |
+| Ver | v2.7.0 — PCB `C`(Rev.32.2) + CLI + Editor DDR4. 버전 단일 출처(csproj 4값) + `CHANGELOG.md` + 버전·커밋·빌드 규칙(§1-1) 도입 | ✅ 완료 |
 
 ### XMP 3.0 검증 항목 (Phase XMP 세부)
 
@@ -86,6 +100,9 @@
 ```
 C:\JSH_Folder\PGM\SPD_Check_PGM\
 ├── CLAUDE.md
+├── CHANGELOG.md                     ← 버전별 변경 이력 (§1-1)
+├── publish\                         ← 배포 단일 exe (SPD_Studio.exe / SPD_Studio.Cli.exe / rules.json)
+├── SPD_Studio.Cli\                  ← 헤드리스 CLI (Program.cs, SPD_Checker.csproj 참조)
 ├── JESD400-5C_DDR5.pdf
 ├── JEDEC ID_2025 (1).pdf
 ├── .claude\

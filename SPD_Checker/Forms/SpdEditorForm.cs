@@ -160,7 +160,7 @@ namespace SPD_Checker.Forms
         // ── UI Construction ──────────────────────────────────────────────────
         private void BuildUI()
         {
-            Text          = "SPD Studio — Editor  v2.6";
+            Text          = $"SPD Studio — Editor  v{Application.ProductVersion}";
             Size          = new Size(1240, 760);
             MinimumSize   = new Size(1000, 600);
             StartPosition = FormStartPosition.CenterScreen;
@@ -1550,7 +1550,7 @@ namespace SPD_Checker.Forms
 
         private void UpdateTitle()
         {
-            Text = $"SPD Studio — Editor  v2.6   —   {GetDisplayName()}{(_dirty ? "  *" : "")}";
+            Text = $"SPD Studio — Editor  v{Application.ProductVersion}   —   {GetDisplayName()}{(_dirty ? "  *" : "")}";
         }
 
         private string GetDisplayName() =>

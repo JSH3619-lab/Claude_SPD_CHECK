@@ -25,7 +25,7 @@ namespace SPD_Checker.Logic
                 Directory.CreateDirectory(_logDir);
                 _initialized = true;
                 CleanupOldLogs();
-                Info("AppLogger", "==== SPD Studio 시작 ====");
+                Info("AppLogger", $"==== SPD Studio 시작 v{System.Windows.Forms.Application.ProductVersion} ({AppDomain.CurrentDomain.FriendlyName}) ====");
             }
             catch
             {

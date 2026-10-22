@@ -6,7 +6,12 @@
     <AssemblyName>SPD_Studio</AssemblyName>
     <RootNamespace>SPD_Checker</RootNamespace>
     <AssemblyTitle>SPD Studio</AssemblyTitle>
-    <AssemblyVersion>2.6.0.0</AssemblyVersion>
+    <Version>2.7.0</Version>
+    <AssemblyVersion>2.7.0.0</AssemblyVersion>
+    <FileVersion>2.7.0.0</FileVersion>
+    <InformationalVersion>2.7.0</InformationalVersion>
+    <!-- 화면 버전 = InformationalVersion. SDK가 붙이는 +커밋해시 제거 -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
