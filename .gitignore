@@ -10,3 +10,7 @@ SPD_DATA/
 
 # PDF reference docs
 *.pdf
+
+# CLI build output
+SPD_Studio.Cli/bin/
+SPD_Studio.Cli/obj/

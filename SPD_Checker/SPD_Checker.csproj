@@ -9,4 +9,8 @@
     <AssemblyVersion>2.6.0.0</AssemblyVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- 헤드리스 CLI(SPD_Studio.Cli)가 internal 로직(SpdParser/Ddr4Checker/Ddr4Fixer) 호출 -->
+    <InternalsVisibleTo Include="SPD_Studio.Cli" />
+  </ItemGroup>
 </Project>
