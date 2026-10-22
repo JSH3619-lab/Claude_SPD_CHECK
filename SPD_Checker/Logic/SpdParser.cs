@@ -268,7 +268,7 @@ namespace SPD_Checker.Logic
         //   HEAD: Sourcing TM→RM / BM→CM, 나머지 유지
         //   TAIL(첫 '-' ~ 둘째 '-' 이전) 위치 파싱:
         //     [0]IC [1]CompType [2]CompTest(제거) [3]SMT [4]Test [5][6]Speed
-        //     [7]PCB→색상(PCB 실제 색: 초록 1·2·6='G' / 검정 3~5·7~9·A·B='B', 그 외=DDR4 'G'·DDR5 'B') [8]Vendor(제거)
+        //     [7]PCB→색상(PCB 실제 색: 초록 1·2·6='G' / 검정 3~5·7~9·A·B·C='B', 그 외=DDR4 'G'·DDR5 'B') [8]Vendor(제거)
         //     [9]Purchaser 이후(Purchaser·특수코드·0Y) 전부 제거
         //     (2026-09-09 영업 공지: 영업코드 Purchaser 구분자(H,V 등) 제거)
         //   형식 미달 시 null 반환 (호출부에서 PID로 fallback)
@@ -295,7 +295,7 @@ namespace SPD_Checker.Logic
             // 색상: PCB 코드(tail[7])의 실제 색. 색 정보 없는 코드(0 No Ass'y, G/K Hammer)는 DRAM Type 기본값
             char pcb   = char.ToUpperInvariant(tail[7]);
             char color = "126".IndexOf(pcb) >= 0      ? 'G'
-                       : "345789AB".IndexOf(pcb) >= 0 ? 'B'
+                       : "345789ABC".IndexOf(pcb) >= 0 ? 'B'
                        : (char.ToUpperInvariant(head[2]) == '4' ? 'G' : 'B');
 
             var sb = new StringBuilder(12);
@@ -324,7 +324,7 @@ namespace SPD_Checker.Logic
         private const string ALLOW_COMPTEST = "RSAWG1245";
         private const string ALLOW_SMT      = "0RETGYDL1245";
         private const string ALLOW_TEST     = "0RTGYDL1245S";
-        private const string ALLOW_PCB      = "0123456789ABGK";
+        private const string ALLOW_PCB      = "0123456789ABCGK"; // C = BP PCB (Black, 10Layer), Rev.32.2
         private const string ALLOW_VENDOR   = "SGBA";
         private static readonly HashSet<string> DENSITY_SET =
             new HashSet<string>(StringComparer.Ordinal) { "1G", "2G", "4G", "8G", "AG", "3G", "BG", "6G", "CG", "DG" };
