@@ -1116,7 +1116,7 @@ namespace SPD_Checker
 
                 var firstFail = results.FirstOrDefault(r => r.Status == CheckStatus.Fail);
                 int? firstFailOffset = firstFail != null
-                    ? SpdEditorForm.FindOffsetByCheckItem(firstFail.CheckItem)
+                    ? SpdEditorForm.FindOffsetByCheckItem(firstFail.CheckItem, fileName)
                     : null;
 
                 var btnEditor = new Button

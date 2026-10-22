@@ -22,6 +22,8 @@ namespace SPD_Checker.Forms
         private SpdInfo _info;
         private string  _filePath;
         private bool    _dirty;
+        private bool    _ddr4;          // Byte 2 = 0x0C → DDR4 (512B, Key Byte·CRC·PN 오프셋 분기)
+        private const byte DDR4_DRAM_TYPE = 0x0C;
         private Dictionary<string, CheckResult> _checkResults = new Dictionary<string, CheckResult>();
 
         // ── UI ───────────────────────────────────────────────────────────────
@@ -85,6 +87,38 @@ namespace SPD_Checker.Forms
             new KeyByteGroup { Offset = 830, Length = 2, Name = "XMP P2 CRC",     CheckItem = "[XMP] P2 CRC",           Decode = DecCrcLE       },
         };
 
+        // DDR4 (JESD21-C Annex L R30, .claude/docs/ddr4_spd_bytes.md) — CheckItem = Ddr4Checker 항목명
+        private static readonly KeyByteGroup[] DDR4_KEY_BYTE_GROUPS = new[]
+        {
+            new KeyByteGroup { Offset = 2,   Length = 1,  Name = "DRAM Type",     CheckItem = "Fixed Bytes",       Decode = DecDramType     },
+            new KeyByteGroup { Offset = 3,   Length = 1,  Name = "Module Type",   CheckItem = "Module Type",       Decode = DecModuleType   },
+            new KeyByteGroup { Offset = 4,   Length = 1,  Name = "Density/Bank",  CheckItem = "Density/Bank",      Decode = Dec4DensityBank },
+            new KeyByteGroup { Offset = 5,   Length = 1,  Name = "Addressing",    CheckItem = "Addressing",        Decode = Dec4Addressing  },
+            new KeyByteGroup { Offset = 6,   Length = 1,  Name = "Package Type",  CheckItem = "Package Type",      Decode = Dec4Package     },
+            new KeyByteGroup { Offset = 11,  Length = 1,  Name = "VDD",           CheckItem = "Fixed Bytes",       Decode = Dec4Vdd         },
+            new KeyByteGroup { Offset = 12,  Length = 1,  Name = "Organization",  CheckItem = "Organization",      Decode = Dec4Org         },
+            new KeyByteGroup { Offset = 18,  Length = 1,  Name = "tCKAVGmin",     CheckItem = "tCKAVGmin",         Decode = Dec4Tck         },
+            new KeyByteGroup { Offset = 20,  Length = 4,  Name = "CL Mask",       CheckItem = "CL Mask",           Decode = Dec4ClMask      },
+            new KeyByteGroup { Offset = 24,  Length = 1,  Name = "tAAmin",        CheckItem = "tAAmin",            Decode = Dec4Timing      },
+            new KeyByteGroup { Offset = 25,  Length = 1,  Name = "tRCDmin",       CheckItem = "tRCDmin",           Decode = Dec4Timing      },
+            new KeyByteGroup { Offset = 26,  Length = 1,  Name = "tRPmin",        CheckItem = "tRPmin",            Decode = Dec4Timing      },
+            new KeyByteGroup { Offset = 30,  Length = 6,  Name = "tRFC1/2/4",     CheckItem = "tRFC1/2/4",         Decode = Dec4Trfc        },
+            new KeyByteGroup { Offset = 41,  Length = 5,  Name = "tWR/tWTR",      CheckItem = "tWR/tWTR_S/tWTR_L", Decode = Dec4TwrTwtr     },
+            new KeyByteGroup { Offset = 121, Length = 5,  Name = "FTB 121~125",   CheckItem = null,                Decode = Dec4Ftb         },
+            new KeyByteGroup { Offset = 126, Length = 2,  Name = "CRC (Base)",    CheckItem = "CRC (Base)",        Decode = DecCrcLE        },
+            new KeyByteGroup { Offset = 128, Length = 1,  Name = "Module Height", CheckItem = "Module Height",     Decode = DecRawHex       },
+            new KeyByteGroup { Offset = 130, Length = 1,  Name = "Raw Card",      CheckItem = "Raw Card",          Decode = DecRawHex       },
+            new KeyByteGroup { Offset = 131, Length = 1,  Name = "Mirroring",     CheckItem = "Address Mirroring", Decode = DecRawHex       },
+            new KeyByteGroup { Offset = 254, Length = 2,  Name = "CRC (Module)",  CheckItem = "CRC (Module)",      Decode = DecCrcLE        },
+            new KeyByteGroup { Offset = 320, Length = 2,  Name = "Module Mfr ID", CheckItem = "Module Mfr ID",     Decode = DecMfr          },
+            new KeyByteGroup { Offset = 329, Length = 20, Name = "Part Number",   CheckItem = "Part Number",       Decode = Dec4PartNumber  },
+            new KeyByteGroup { Offset = 350, Length = 2,  Name = "DRAM Mfr ID",   CheckItem = "DRAM Mfr ID",       Decode = DecMfr          },
+            new KeyByteGroup { Offset = 352, Length = 1,  Name = "DRAM Stepping", CheckItem = "DRAM Stepping",     Decode = DecStepping     },
+            new KeyByteGroup { Offset = 353, Length = 31, Name = "Vendor Area",   CheckItem = "Vendor Area",       Decode = Dec4Vendor      },
+        };
+
+        private KeyByteGroup[] Groups => _ddr4 ? DDR4_KEY_BYTE_GROUPS : KEY_BYTE_GROUPS;
+
         public SpdEditorForm() : this(null, null) { }
 
         public SpdEditorForm(string loadPath, int? scrollToOffset)
@@ -103,7 +137,7 @@ namespace SPD_Checker.Forms
 
         private void ScrollToOffset(int offset)
         {
-            if (offset < 0 || offset >= SPD_SIZE) return;
+            if (offset < 0 || offset >= _data.Length) return;
             int row = offset / COLS;
             int col = offset % COLS;
             _hexGrid.FirstDisplayedScrollingRowIndex = Math.Max(0, row - 4);
@@ -113,10 +147,12 @@ namespace SPD_Checker.Forms
         }
 
         // CheckItem 이름 → 해당 byte offset (없으면 null). MainForm DetailForm 점프용.
-        public static int? FindOffsetByCheckItem(string checkItem)
+        public static int? FindOffsetByCheckItem(string checkItem, string fileName = null)
         {
             if (string.IsNullOrEmpty(checkItem)) return null;
-            foreach (var g in KEY_BYTE_GROUPS)
+            bool ddr4 = fileName != null
+                     && Ddr4Checker.IsDdr4(SpdParser.StripSuffix(Path.GetFileNameWithoutExtension(fileName)));
+            foreach (var g in ddr4 ? DDR4_KEY_BYTE_GROUPS : KEY_BYTE_GROUPS)
                 if (g.CheckItem == checkItem) return g.Offset;
             return null;
         }
@@ -352,7 +388,9 @@ namespace SPD_Checker.Forms
 
         private string GetPartNumberFromBytes()
         {
-            return Encoding.ASCII.GetString(_data,
+            return _ddr4
+                ? Encoding.ASCII.GetString(_data, Ddr4Checker.PART_NUMBER_OFFSET, Ddr4Checker.PART_NUMBER_LENGTH).TrimEnd(' ', '\0')
+                : Encoding.ASCII.GetString(_data,
                 SpdParser.PART_NUMBER_OFFSET, SpdParser.PART_NUMBER_LENGTH).TrimEnd(' ', '\0');
         }
 
@@ -485,9 +523,9 @@ namespace SPD_Checker.Forms
         }
 
         // ── HUD Tooltip ──────────────────────────────────────────────────────
-        private static KeyByteGroup? FindKeyByteGroup(int byteOffset)
+        private KeyByteGroup? FindKeyByteGroup(int byteOffset)
         {
-            foreach (var g in KEY_BYTE_GROUPS)
+            foreach (var g in Groups)
                 if (byteOffset >= g.Offset && byteOffset < g.Offset + g.Length)
                     return g;
             return null;
@@ -525,6 +563,7 @@ namespace SPD_Checker.Forms
         private void NewFile()
         {
             if (!ConfirmDirtyDiscard()) return;
+            _ddr4         = false;
             _data         = new byte[SPD_SIZE];
             _originalData = new byte[SPD_SIZE];
             _filePath     = null;
@@ -539,7 +578,7 @@ namespace SPD_Checker.Forms
             if (!ConfirmDirtyDiscard()) return;
             using (var dlg = new OpenFileDialog())
             {
-                dlg.Filter = "SPD Files (*.sp5;*.bin)|*.sp5;*.bin|All Files (*.*)|*.*";
+                dlg.Filter = "SPD Files (*.sp5;*.bin;*.txt)|*.sp5;*.bin;*.txt|All Files (*.*)|*.*";
                 dlg.Title  = "SPD 파일 로드";
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 LoadFile(dlg.FileName);
@@ -551,19 +590,21 @@ namespace SPD_Checker.Forms
             try
             {
                 byte[] raw = SpdParser.ParseFile(path);
-                _data = new byte[SPD_SIZE];
-                Array.Copy(raw, _data, Math.Min(raw.Length, SPD_SIZE));
+                _ddr4 = raw.Length > 2 && raw[2] == DDR4_DRAM_TYPE;
+                int size = _ddr4 ? Ddr4Checker.SPD_SIZE : SPD_SIZE;
+                _data = new byte[size];
+                Array.Copy(raw, _data, Math.Min(raw.Length, size));
                 _originalData = (byte[])_data.Clone();
                 _filePath     = path;
                 _dirty        = false;
                 SyncGridFromData();
                 RefreshDisplay();
 
-                AppLogger.Info("SpdEditor", $"파일 로드: {Path.GetFileName(path)} ({raw.Length} bytes)");
+                AppLogger.Info("SpdEditor", $"파일 로드: {Path.GetFileName(path)} ({raw.Length} bytes{(_ddr4 ? ", DDR4" : "")})");
 
-                if (raw.Length != SPD_SIZE)
+                if (raw.Length != size)
                     MessageBox.Show(this,
-                        $"파일 크기가 {raw.Length} bytes입니다. {SPD_SIZE} bytes로 정규화 (부족분 0x00 패딩 / 초과분 잘라냄).",
+                        $"파일 크기가 {raw.Length} bytes입니다. {size} bytes로 정규화 (부족분 0x00 패딩 / 초과분 잘라냄).",
                         "정보", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
@@ -595,7 +636,15 @@ namespace SPD_Checker.Forms
         // ── Hex Grid ↔ Data Sync ─────────────────────────────────────────────
         private void SyncGridFromData()
         {
-            for (int r = 0; r < ROWS; r++)
+            int rows = _data.Length / COLS;
+            if (_hexGrid.RowCount != rows)
+            {
+                _hexGrid.Rows.Clear();
+                _hexGrid.Rows.Add(rows);
+                for (int r = 0; r < rows; r++)
+                    _hexGrid.Rows[r].HeaderCell.Value = r.ToString("X2");
+            }
+            for (int r = 0; r < rows; r++)
                 for (int c = 0; c < COLS; c++)
                     _hexGrid[c, r].Value = _data[r * COLS + c].ToString("X2");
             HighlightKeyBytes();
@@ -614,7 +663,7 @@ namespace SPD_Checker.Forms
 
         private void HighlightKeyBytes()
         {
-            foreach (var g in KEY_BYTE_GROUPS)
+            foreach (var g in Groups)
             {
                 Color color = CLR_KEY_DEFAULT;
                 CheckResult r = null;
@@ -631,7 +680,7 @@ namespace SPD_Checker.Forms
                     for (int i = 0; i < g.Length; i++)
                     {
                         int off = g.Offset + i;
-                        if (off >= SPD_SIZE) continue;
+                        if (off >= _data.Length) continue;
                         byte actByte = _data[off];
                         char expCh   = i < expected.Length ? expected[i] : ' ';
                         bool match = expCh == ' '
@@ -645,7 +694,7 @@ namespace SPD_Checker.Forms
                 for (int i = 0; i < g.Length; i++)
                 {
                     int off = g.Offset + i;
-                    if (off >= SPD_SIZE) continue;
+                    if (off >= _data.Length) continue;
                     SetCellBg(off, color);
                 }
             }
@@ -684,15 +733,18 @@ namespace SPD_Checker.Forms
 
             // 실시간 검증: 현재 byte[]를 SpdChecker로 돌려서 CheckItem→Result 매핑
             string partNo = SpdParser.StripSuffix(_info.PartNumberAscii ?? "");
-            var resultsList = SpdChecker.CheckBytes(
+            // DDR4 판정은 TAIL 위치 고정 파싱이라 SID로 불가 → Check 모드(CheckFile)와 같이 파일명 PID 기준
+            var resultsList = _ddr4
+                ? Ddr4Checker.Check(_data, GetDisplayName(), GetDdr4Pid() ?? GetPartNumberFromBytes())
+                : SpdChecker.CheckBytes(
                 _data, GetDisplayName(), partNo, skipFilenameChecks: true, bomPid: GetBomPid());
             _checkResults.Clear();
             foreach (var r in resultsList)
                 if (!_checkResults.ContainsKey(r.CheckItem))
                     _checkResults[r.CheckItem] = r;
 
-            // 파일 로드 시: 파일명(PID)→SID vs bytes 521~550 대조 (AppendKeyBytes 전에)
-            if (_filePath != null)
+            // 파일 로드 시: 파일명(PID)→SID vs bytes 521~550 대조 (AppendKeyBytes 전에). DDR4는 Ddr4Checker가 대조
+            if (_filePath != null && !_ddr4)
             {
                 string pidName    = SpdParser.StripSuffix(Path.GetFileNameWithoutExtension(_filePath));
                 string expectedPn = SpdParser.BuildSid(pidName) ?? pidName;
@@ -726,6 +778,10 @@ namespace SPD_Checker.Forms
             UpdateTitle();
         }
 
+        // DDR4 판정·Fix용 PID = 파일명 (없으면 null)
+        private string GetDdr4Pid() =>
+            _filePath != null ? SpdParser.StripSuffix(Path.GetFileNameWithoutExtension(_filePath)) : null;
+
         // ── BOM(Special Code 1) 판정용 PID ─────────────────────────────────────
         // SPD 안의 SID에는 특수코드가 없어 BOM 판정 불가 → 파일명 PID 사용.
         // 단, 파일명 PID의 SID가 현재 Byte 521~550과 같을 때만 (Part Info로 파트를 바꿨으면 파일명이 옛 값이므로 미사용)
@@ -756,8 +812,12 @@ namespace SPD_Checker.Forms
             try
             {
                 _partNoTextBox.Text = GetPartNumberFromBytes();
+                foreach (Control c in new Control[] { _partNoTextBox, _sourcingCombo, _dimmTypeCombo, _densityCombo, _bankCombo,
+                                                      _compCombo, _dieDensityCombo, _rankCombo, _dramMfrCombo, _speedCombo })
+                    c.Enabled = !_ddr4;
 
-                var f = _info != null ? _info.Fields : default(PartFields);
+                var f = _ddr4 ? SpdParser.ParsePartFields(GetDdr4Pid() ?? "")
+                      : _info != null ? _info.Fields : default(PartFields);
                 SelectComboByPrefix(_sourcingCombo,   f.Sourcing);
                 SelectComboByPrefix(_dimmTypeCombo,   f.DimmType        != '\0' ? f.DimmType.ToString()        : null);
                 SelectComboByPrefix(_densityCombo,    f.DensityCode);
@@ -1028,7 +1088,8 @@ namespace SPD_Checker.Forms
         {
             sb.AppendLine("─── 템플릿 파일명 ──────────────────");
             sb.AppendLine();
-            sb.AppendLine($"  {_info.TemplateFileName ?? "(파싱 실패)"}");
+            sb.AppendLine(_ddr4 ? "  (DDR4 — Auto-Gen 템플릿 없음, Part Info 편집 불가)"
+                                : $"  {_info.TemplateFileName ?? "(파싱 실패)"}");
         }
 
         private static readonly Color CLR_STATUS_PASS = Color.FromArgb(34, 139, 34);
@@ -1041,7 +1102,7 @@ namespace SPD_Checker.Forms
             rtb.SelectionColor = defaultColor;
             rtb.AppendText("─── Key Bytes ─────────────────────────────────\r\n\r\n");
 
-            foreach (var g in KEY_BYTE_GROUPS)
+            foreach (var g in Groups)
             {
                 if (g.Offset + g.Length > _data.Length) continue;
                 string addr = g.Length == 1
@@ -1094,7 +1155,7 @@ namespace SPD_Checker.Forms
                 return;
             }
 
-            Array.Copy(_originalData, _data, SPD_SIZE);
+            Array.Copy(_originalData, _data, _data.Length);
             _dirty = false;
             SyncGridFromData();
             RefreshDisplay();
@@ -1104,7 +1165,16 @@ namespace SPD_Checker.Forms
         // ── Auto-Fix ─────────────────────────────────────────────────────────
         private void AutoFix()
         {
-            string partNo = SpdParser.StripSuffix((_info?.PartNumberAscii ?? "").Trim());
+            string partNo = _ddr4 ? GetDdr4Pid() ?? "" : SpdParser.StripSuffix((_info?.PartNumberAscii ?? "").Trim());
+            if (_ddr4 && !Ddr4Checker.IsDdr4(partNo))
+            {
+                // 파일명이 DDR4 PID가 아니면 SpdFixer가 DDR5 경로로 가서 DDR5 오프셋에 기입 → 차단
+                AppLogger.Warn("SpdEditor", $"Auto-Fix 시도 — DDR4 파일명 PID 아님 ({partNo})");
+                MessageBox.Show(this,
+                    "DDR4 Auto-Fix는 파일명(PID) 기준입니다.\n파일명이 DDR4 PID(3번째 글자 '4')가 아니라 수정할 수 없습니다.",
+                    "Auto-Fix", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             if (string.IsNullOrEmpty(partNo))
             {
                 AppLogger.Warn("SpdEditor", "Auto-Fix 시도 — PartNo 미입력");
@@ -1158,8 +1228,19 @@ namespace SPD_Checker.Forms
             var report  = new StringBuilder();
             bool changed = false;
 
+            // DDR4 CRC 2구간: Base 0~125 → 126/127, Module 128~253 → 254/255
+            if (_ddr4)
+            {
+                foreach (var (name, start, at) in new[] { ("DDR4 Base  ", 0, 126), ("DDR4 Module", Ddr4Checker.CRC1_BASE, 254) })
+                {
+                    ushort old   = (ushort)SpdFixer.ReadLE16(_data, at);
+                    ushort fresh = SpdParser.ComputeCrc16(_data, start, at - start);
+                    if (old != fresh) { SpdFixer.WriteLE16(_data, at, fresh); changed = true; }
+                    report.AppendLine($"  ✅ {name}  0x{old:X4}  →  0x{fresh:X4}");
+                }
+            }
             // JEDEC CRC: Bytes 0~509 → 510~511
-            if (_data.Length >= 512)
+            else if (_data.Length >= 512)
             {
                 ushort old = (ushort)(_data[510] | (_data[511] << 8));
                 ushort fresh = SpdParser.ComputeCrc16(_data, 0, 510);
@@ -1173,7 +1254,7 @@ namespace SPD_Checker.Forms
             }
 
             // XMP CRCs (XMP 활성 시)
-            if (SpdParser.IsXmpEnabled(_data))
+            if (!_ddr4 && SpdParser.IsXmpEnabled(_data))
             {
                 if (_data.Length >= 704)
                 {
@@ -1221,7 +1302,7 @@ namespace SPD_Checker.Forms
             }
             else
             {
-                report.AppendLine("  ⊘  XMP         (XMP 미활성)");
+                report.AppendLine(_ddr4 ? "  ⊘  XMP         (DDR4 — 대상 아님)" : "  ⊘  XMP         (XMP 미활성)");
             }
 
             if (changed) _dirty = true;
@@ -1260,7 +1341,7 @@ namespace SPD_Checker.Forms
         private static (string Raw, string Meaning) DecDramType(byte[] d, int o)
         {
             byte b = d[o];
-            return ($"0x{b:X2}", b == 0x12 ? "DDR5 SDRAM" : "Unknown");
+            return ($"0x{b:X2}", b == 0x12 ? "DDR5 SDRAM" : b == DDR4_DRAM_TYPE ? "DDR4 SDRAM" : "Unknown");
         }
 
         private static (string Raw, string Meaning) DecModuleType(byte[] d, int o)
@@ -1375,11 +1456,96 @@ namespace SPD_Checker.Forms
             return ($"0x{b:X2}", m);
         }
 
+        // ── DDR4 Key Byte 디코더 (ddr4_spd_bytes.md §2~5) ───────────────────
+        private static (string Raw, string Meaning) DecRawHex(byte[] d, int o) => ($"0x{d[o]:X2}", "");
+
+        private static (string Raw, string Meaning) Dec4DensityBank(byte[] d, int o)
+        {
+            byte b = d[o];
+            int bg = (b >> 6) & 0x03, ba = (b >> 4) & 0x03;
+            string die = (b & 0x0F) switch { 3 => "2Gb", 4 => "4Gb", 5 => "8Gb", 6 => "16Gb", 7 => "32Gb", 8 => "12Gb", 9 => "24Gb", _ => "?" };
+            string bgs = bg == 0 ? "BG 없음" : bg == 1 ? "2BG" : bg == 2 ? "4BG" : "?";
+            return ($"0x{b:X2}", $"{die} / {bgs} × {(ba == 0 ? 4 : ba == 1 ? 8 : 0)} banks");
+        }
+
+        private static (string Raw, string Meaning) Dec4Addressing(byte[] d, int o)
+            => ($"0x{d[o]:X2}", $"Row {((d[o] >> 3) & 0x07) + 12} / Col {(d[o] & 0x07) + 9} bit");
+
+        private static (string Raw, string Meaning) Dec4Package(byte[] d, int o)
+        {
+            byte b = d[o];
+            string sig = (b & 0x03) switch { 1 => "Multi-load", 2 => "3DS", _ => "" };
+            return ($"0x{b:X2}", (b & 0x80) == 0 ? "Monolithic" : $"Non-mono / {((b >> 4) & 0x07) + 1} die {sig}");
+        }
+
+        private static (string Raw, string Meaning) Dec4Vdd(byte[] d, int o)
+            => ($"0x{d[o]:X2}", d[o] == 0x03 ? "1.2V (operable+endurant)" : $"raw 0x{d[o]:X2}");
+
+        private static (string Raw, string Meaning) Dec4Org(byte[] d, int o)
+        {
+            byte b = d[o];
+            return ($"0x{b:X2}", $"{((b >> 3) & 0x07) + 1} Rank / x{4 << (b & 0x07)}{((b & 0x40) != 0 ? " / 비대칭" : "")}");
+        }
+
+        private static int Ddr4TckPs(byte[] d) => Ddr4Checker.Ps(d[18], d[125]);
+
+        private static (string Raw, string Meaning) Dec4Tck(byte[] d, int o)
+        {
+            int ps = Ddr4TckPs(d);
+            string name = null;
+            foreach (var sp in Ddr4Checker.SPEED.Values) if (sp.TckPs == ps) name = sp.Name;
+            return ($"{d[18]:X2}+{d[125]:X2}", $"{ps} ps{(name != null ? $" ({name})" : "")}");
+        }
+
+        // MTB 24/25/26 ↔ FTB 123/122/121
+        private static (string Raw, string Meaning) Dec4Timing(byte[] d, int o)
+        {
+            int ftb = 147 - o;
+            int ps  = Ddr4Checker.Ps(d[o], d[ftb]);
+            int tck = Ddr4TckPs(d);
+            return ($"{d[o]:X2}+{d[ftb]:X2}", tck > 0 ? $"{ps} ps → {Ddr4Checker.Nck(ps, tck)} nCK" : $"{ps} ps");
+        }
+
+        private static (string Raw, string Meaning) Dec4ClMask(byte[] d, int o)
+        {
+            var cls = new List<int>();
+            int baseCl = (d[23] & 0x80) != 0 ? 23 : 7;
+            for (int i = 0; i < 30; i++)
+                if ((d[20 + i / 8] & (1 << (i % 8))) != 0) cls.Add(baseCl + i);
+            return ($"{d[20]:X2} {d[21]:X2} {d[22]:X2} {d[23]:X2}", cls.Count == 0 ? "없음" : "CL " + string.Join(",", cls));
+        }
+
+        private static (string Raw, string Meaning) Dec4Trfc(byte[] d, int o)
+            => ($"{SpdFixer.ReadLE16(d, 30):X4}/{SpdFixer.ReadLE16(d, 32):X4}/{SpdFixer.ReadLE16(d, 34):X4}",
+                $"{SpdFixer.ReadLE16(d, 30) / 8.0}/{SpdFixer.ReadLE16(d, 32) / 8.0}/{SpdFixer.ReadLE16(d, 34) / 8.0} ns");
+
+        private static (string Raw, string Meaning) Dec4TwrTwtr(byte[] d, int o)
+        {
+            int wr = ((d[41] & 0x0F) << 8) | d[42];
+            int ws = ((d[43] & 0x0F) << 8) | d[44];
+            int wl = ((d[43] >> 4) << 8) | d[45];
+            return ($"{d[42]:X2} {d[44]:X2} {d[45]:X2}", $"{wr / 8.0} / {ws / 8.0} / {wl / 8.0} ns");
+        }
+
+        private static (string Raw, string Meaning) Dec4Ftb(byte[] d, int o)
+            => ($"{d[121]:X2} {d[122]:X2} {d[123]:X2} {d[124]:X2} {d[125]:X2}",
+                $"tRP {(sbyte)d[121]} / tRCD {(sbyte)d[122]} / tAA {(sbyte)d[123]} / tCKmax {(sbyte)d[124]} / tCKmin {(sbyte)d[125]} ps");
+
+        private static (string Raw, string Meaning) Dec4PartNumber(byte[] d, int o)
+            => (Encoding.ASCII.GetString(d, o, Ddr4Checker.PART_NUMBER_LENGTH).TrimEnd(' ', '\0'), "bytes 149~15C");
+
+        private static (string Raw, string Meaning) Dec4Vendor(byte[] d, int o)
+        {
+            for (int i = o; i < o + Ddr4Checker.VENDOR_AREA_LENGTH; i++)
+                if (d[i] != 0x00) return ("dirty", $"Byte {i} = 0x{d[i]:X2}");
+            return ("clean", "353~383 = 00");
+        }
+
         private void UpdateStatusBar()
         {
             string xmp = _info != null && _info.XmpEnabled ? "ON" : "OFF";
             _statusLabel.Text =
-                $"{GetDisplayName()}{(_dirty ? "  *" : "")}   |   {_data.Length} bytes   |   XMP: {xmp}";
+                $"{GetDisplayName()}{(_dirty ? "  *" : "")}   |   {_data.Length} bytes   |   {(_ddr4 ? "DDR4" : $"XMP: {xmp}")}";
         }
 
         private void UpdateTitle()
@@ -1401,7 +1567,8 @@ namespace SPD_Checker.Forms
         {
             using (var dlg = new SaveFileDialog())
             {
-                dlg.Filter   = "SPD Files (*.sp5)|*.sp5|Binary Files (*.bin)|*.bin";
+                dlg.Filter   = _ddr4 ? "DDR4 Writer (*.txt)|*.txt|Binary Files (*.bin)|*.bin"
+                                     : "SPD Files (*.sp5)|*.sp5|Binary Files (*.bin)|*.bin";
                 dlg.FileName = _filePath != null ? Path.GetFileName(_filePath) : "new_file.sp5";
                 dlg.Title    = "SPD 파일 저장";
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
@@ -1415,6 +1582,8 @@ namespace SPD_Checker.Forms
             {
                 if (string.Equals(Path.GetExtension(path), ".bin", StringComparison.OrdinalIgnoreCase))
                     File.WriteAllBytes(path, _data);
+                else if (string.Equals(Path.GetExtension(path), ".txt", StringComparison.OrdinalIgnoreCase))
+                    File.WriteAllText(path, Ddr4Fixer.SerializeToTxt(_data), Encoding.ASCII);   // DDR4 Writer 형식
                 else
                     File.WriteAllText(path, SpdFixer.SerializeToSp5(_data), Encoding.ASCII);
 
