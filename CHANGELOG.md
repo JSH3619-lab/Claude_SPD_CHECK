@@ -3,6 +3,15 @@
 SPD Studio(GUI `SPD_Studio.exe`) / SPD Studio CLI(`SPD_Studio.Cli.exe`) 변경 이력. 최신이 맨 위.
 버전 규칙은 `CLAUDE.md` "버전·커밋·빌드" 절. v2.6 이전 이력은 `git log`와 `CLAUDE.md` Phase 표 참조.
 
+## 2.9.0 - 2026-11-25
+
+업체 요청 SID 목록 (`rules.json` `identity.sidOverride`)
+
+- 규칙으로 유도되지 않는 고객 라벨 PN을 PID별로 따로 관리. 목록에 있는 PID는 Check·Fix·Auto-Gen 모두 목록의 SID 사용(ERP 영업코드 기준)
+- 첫 항목 2개(RMHK 요청 라모스 로고 라벨): `ZMRDAG58A1A-Y8SRRQK7GH` → `RMRDAG58A1A-NYRRQKB`, `ZMRDAG58A1A-Z8SRRQK7GH` → `RMRDAG58A1A-NZRRQKB`
+- `sidOverride` 키가 없는 기존 rules.json은 코드 기본값 사용(현장 PC 수정 불필요). 항목을 바꿀 때는 rules.json에 키를 넣으면 기본값 대신 그 목록을 씀
+- 회귀: 212 D5 222개 결과 변화 없음(PASS 146·FAIL 62·INCOMPLETE 14)
+
 ## 2.8.0 - 2026-11-25
 
 파트 규칙을 RamosPartGenerator `specs/shared.json` 코드표에 맞춤 (D5)

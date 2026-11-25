@@ -299,6 +299,9 @@ namespace SPD_Checker.Logic
             string tail = d2 >= 0 ? rest.Substring(0, d2) : rest;
             if (tail.Length < 8) return null;        // IC~PCB 최소 8자
 
+            // 업체 요청 SID (rules.json sidOverride) — 규칙으로 유도 안 되는 라벨 PN, ERP 영업코드 그대로
+            if (RulesConfig.SidOverride.TryGetValue(head + "-" + tail, out var fixedSid)) return fixedSid;
+
             // HEAD: Sourcing 치환
             string src = head.Substring(0, 2).ToUpperInvariant();
             if (src == "TM")      src = "RM";

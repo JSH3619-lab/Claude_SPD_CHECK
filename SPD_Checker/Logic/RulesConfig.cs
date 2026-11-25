@@ -20,6 +20,9 @@ namespace SPD_Checker.Logic
         // SC1 Blank + 비 RDIMM = 위 SpdHub/Pmic(ANPEC). 미등록 조합 = 기준 미정의(Skip)
         public static Dictionary<string, BomRule> Bom { get; private set; }
 
+        // 업체 요청 SID: PID(BIN 앞) → SID. 규칙(BuildSid)으로 유도 안 되는 고객 라벨 PN (ERP 영업코드 기준)
+        public static Dictionary<string, string> SidOverride { get; private set; }
+
         internal class BomRule
         {
             public string Name;
@@ -106,6 +109,10 @@ namespace SPD_Checker.Logic
                     Ts     = ParseBytesOrNull(x.ts),
                     Rcd    = ParseBytesOrNull(x.rcd),
                 };
+            // sidOverride 항목 없는 기존 rules.json → 코드 기본값 사용
+            SidOverride = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var x in dto.identity.sidOverride ?? DefaultDto().identity.sidOverride)
+                SidOverride[x.pid.Trim()] = x.sid.Trim();
         }
 
         private static byte[] ParseBytes(string hex) =>
@@ -141,6 +148,12 @@ namespace SPD_Checker.Logic
                     // SC1 'A' (Table 2) RDIMM — 샘플 실측 (SPD_DATA3, 2026-10): Montage SPD5118 / Richtek PMIC5010 / Montage TS5110 / Montage DDR5RCD02
                     new BomDto { sc1 = "A", dimm = "R", name = "Table2 A: Richtek + Montage (RDIMM)",
                                  spdHub = "86 32 80 15", pmic = "8A 8C 81 20", ts = "86 32 C1 20", rcd = "86 32 81 10" },
+                },
+                sidOverride = new List<SidDto>
+                {
+                    // 2026-11-25 RMHK 요청: 라모스 로고 라벨 PN 으로 부착 (ERP 영업코드 변경)
+                    new SidDto { pid = "ZMRDAG58A1A-Y8SRRQK7GH", sid = "RMRDAG58A1A-NYRRQKB", note = "RMHK 요청 라벨 PN (2026-11-25)" },
+                    new SidDto { pid = "ZMRDAG58A1A-Z8SRRQK7GH", sid = "RMRDAG58A1A-NZRRQKB", note = "RMHK 요청 라벨 PN (2026-11-25)" },
                 }
             }
         };
@@ -154,7 +167,9 @@ namespace SPD_Checker.Logic
             public string pmic { get; set; }
             public Dictionary<string, MfrDto[]> dramMfr { get; set; }
             public List<BomDto> bom { get; set; }
+            public List<SidDto> sidOverride { get; set; }
         }
+        private class SidDto { public string pid { get; set; } public string sid { get; set; } public string note { get; set; } }
         private class MfrDto { public string id { get; set; } public string name { get; set; } }
         private class BomDto
         {
