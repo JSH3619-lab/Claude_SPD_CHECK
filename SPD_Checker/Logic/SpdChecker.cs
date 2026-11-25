@@ -14,7 +14,7 @@ namespace SPD_Checker.Logic
         private const int PART_NUMBER_LENGTH = 30;    // Bytes 521~550
 
         // ── 표준 파일 접두사 ─────────────────────────────────────────────────
-        private static readonly string[] STANDARD_PREFIXES = { "RM", "TM", "CM", "BM" };
+        private static readonly string[] STANDARD_PREFIXES = { "RM", "TM", "CM", "BM", "XM", "ZM" };   // XM·ZM = 임가공 모듈
 
         // ── Module Mfr 식별 맵 (Bytes 512~513 → 제조사명) ────────────────────
         // "RAmos" 만 검사 진행, 나머지는 Skip
@@ -157,7 +157,7 @@ namespace SPD_Checker.Logic
                     {
                         FileName  = fileName,
                         CheckItem = "Part Number",
-                        Expected  = "RM / TM / CM / BM prefix",
+                        Expected  = "RM / TM / CM / BM / XM / ZM prefix",
                         Actual    = partNumberFromName,
                         Pass      = false,
                         Status    = CheckStatus.Fail,

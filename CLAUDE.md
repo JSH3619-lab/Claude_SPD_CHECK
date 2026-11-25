@@ -71,6 +71,7 @@
 | CLI | v2.7 — 헤드리스 CLI `SPD_Studio.Cli` (DRAM_Part_Agent 도구 호출용, 로직 공유·GUI 무변경). `check`/`fix --pid --out`/`autogen` + `--dry-run`·`--json`, 종료 코드 0/1/2. fix는 출력 파일 존재 시 거부(원본 덮어쓰기 없음). DDR4 생성 경로 = 레거시 원본 + 신규 PID Fix | ✅ 완료 (→ CHANGELOG.md) |
 | Editor | v2.7 — Editor DDR4 지원: Byte 2=`0C` 분기, 512B·DDR4 Key Byte 25그룹·2구간 CRC·`.txt` 열기/저장. 검증·Auto-Fix는 파일명 PID 기준(SID로는 DDR4 위치 파싱 불가). DDR4 Part Info 편집은 비활성 | ✅ 완료 |
 | Ver | v2.7.0 — PCB `C`(Rev.32.2) + CLI + Editor DDR4. 버전 단일 출처(csproj 4값) + `CHANGELOG.md` + 버전·커밋·빌드 규칙(§1-1) 도입 | ✅ 완료 |
+| Ver | v2.8.0 — 생성기 specs 코드표 정렬: Speed 자리 판독(WP→CP 오판 수정) + WP + XM·ZM 임가공 + IC Brand V·P·Y·Z + PCB D + Comp Test·SMT·Test 확장 + 템플릿 4개 | ✅ 완료 (→ CHANGELOG.md) |
 
 ### XMP 3.0 검증 항목 (Phase XMP 세부)
 

@@ -3,6 +3,18 @@
 SPD Studio(GUI `SPD_Studio.exe`) / SPD Studio CLI(`SPD_Studio.Cli.exe`) 변경 이력. 최신이 맨 위.
 버전 규칙은 `CLAUDE.md` "버전·커밋·빌드" 절. v2.6 이전 이력은 `git log`와 `CLAUDE.md` Phase 표 참조.
 
+## 2.8.0 - 2026-11-25
+
+파트 규칙을 RamosPartGenerator `specs/shared.json` 코드표에 맞춤 (D5)
+
+- **Speed 판독 수정**: 후미 문자열 검색 대신 자리로 판독(PID 후미 6·7번째, SID는 5·6번째). `CPRRRWP7G`가 Comp Type·Test 자리 "CP"에 걸려 6400으로 오판되던 문제 해결
+- **WP (5600 Premium)** 추가: JEDEC 타이밍·전압은 WM과 같음, XMP 없음. Auto-Gen은 WM 템플릿 사용
+- **XM·ZM (임가공 모듈)** 허용: 파일명 접두·체계 검증. SID는 접두 그대로(ERP `ZMRDAG58A1A-Y8RRQKB`). Comp Type 0~8, Vendor X·A·U·E·G, Purchaser H·A·U·E(없음 가능)
+- **IC Brand** V·P(GIGA S1 → Samsung `80 CE`), XM·ZM 전용 Y·Z(Nanya `83 0B`). `rules.json` dramMfr에 4개 추가(현장 PC의 기존 rules.json은 직접 추가 필요)
+- **PCB `D`** (BP Black, x4 7.5x11.5) 허용, SID 색 B / **Comp Test·SMT·Module Test** 자리를 생성기 tester 표(SMT·Test는 `0` 포함)로 맞춤
+- **템플릿 4개 추가** (`SPD_DATATemplates`, 212 현장 PASS 파일 복사): `TPL_DBG58A2_WM`·`TPL_SBG58A2_WM`·`TPL_SBG58A2_QK`·`TPL_GBG68A2_CM`. 해당 조합 현장 파일 22개 재생성 결과 모두 PASS, 차이는 주차(515~516) 또는 Byte 12~14(다이별 옵션, 원본 파일 값 따름)
+- 회귀: 212 D5 222개 PASS→FAIL 0건(FAIL→PASS 9건: WP 5·ZM 2·IC Brand P 구형 2), D4 211 185개·RDIMM 240 12개 결과 변화 없음
+
 ## 2.7.0 - 2026-10-22
 
 헤드리스 CLI 추가 + Editor DDR4 지원 + PCB `C` 반영 (DRAM_Part_Agent 도구 호출 구조, "로직 하나, 입구 둘")

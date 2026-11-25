@@ -126,9 +126,13 @@ namespace SPD_Checker.Logic
                 dramMfr   = new Dictionary<string, MfrDto[]>
                 {
                     { "G", new[] { new MfrDto { id = "80 CE", name = "Samsung"  } } },
+                    { "V", new[] { new MfrDto { id = "80 CE", name = "Samsung"  } } },   // GIGA S1 (SV)
+                    { "P", new[] { new MfrDto { id = "80 CE", name = "Samsung"  } } },   // GIGA S1 (SP)
                     { "S", new[] { new MfrDto { id = "80 CE", name = "Samsung"  } } },
                     { "H", new[] { new MfrDto { id = "80 AD", name = "SK Hynix" } } },
                     { "N", new[] { new MfrDto { id = "83 0B", name = "Nanya"    } } },
+                    { "Y", new[] { new MfrDto { id = "83 0B", name = "Nanya"    } } },   // XM·ZM Nanya PX83
+                    { "Z", new[] { new MfrDto { id = "83 0B", name = "Nanya"    } } },   // XM·ZM Nanya XX8E
                     { "C", new[] { new MfrDto { id = "8A 91", name = "CXMT"     } } },
                     { "M", new[] { new MfrDto { id = "80 2C", name = "Micron" }, new MfrDto { id = "02 B5", name = "Spectek" } } },
                 },

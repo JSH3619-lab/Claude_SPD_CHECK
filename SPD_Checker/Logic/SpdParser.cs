@@ -72,6 +72,8 @@ namespace SPD_Checker.Logic
             {
                 { "QK", new SpeedSpec { Name="DDR5-4800", TckPs=416, TckAvgMin=0x01A0, CL=40, TrcdNck=39, TrpNck=39 } },
                 { "WM", new SpeedSpec { Name="DDR5-5600", TckPs=357, TckAvgMin=0x0165, CL=46, TrcdNck=45, TrpNck=45 } },
+                // WP = 5600 Premium. JEDEC 타이밍은 WM과 같음 (생성기 specs speed_ddr5), XMP 없음
+                { "WP", new SpeedSpec { Name="DDR5-5600", TckPs=357, TckAvgMin=0x0165, CL=46, TrcdNck=45, TrpNck=45 } },
                 { "CM", new SpeedSpec { Name="DDR5-6000", TckPs=333, TckAvgMin=0x014D, CL=34, TrcdNck=44, TrpNck=44 } },
                 { "CP", new SpeedSpec { Name="DDR5-6400", TckPs=312, TckAvgMin=0x0138, CL=52, TrcdNck=52, TrpNck=52 } },
                 { "CQ", new SpeedSpec { Name="DDR5-6400", TckPs=312, TckAvgMin=0x0138, CL=36, TrcdNck=44, TrpNck=44 } },
@@ -89,7 +91,7 @@ namespace SPD_Checker.Logic
         // 각 컬럼: { 속도, 코드, CL-tRCD-tRP, tCK }.  6000↑(CM/CQ/CR/CS)는 XMP 프로파일 기준
         internal static List<string[]> GetTimingRules()
         {
-            var order = new[] { "QK", "WM", "CM", "CA", "CP", "CQ", "CR", "CS" };
+            var order = new[] { "QK", "WM", "WP", "CM", "CA", "CP", "CQ", "CR", "CS" };
             var rows = new List<string[]>();
             foreach (string code in order)
             {
@@ -200,14 +202,21 @@ namespace SPD_Checker.Logic
                 if (suffix.Length > 0)
                     f.DramMfrCode = char.ToUpper(suffix[0]);
 
-                foreach (string code in SPEED_MAP.Keys)
-                {
-                    if (suffix.IndexOf(code, StringComparison.OrdinalIgnoreCase) >= 0)
+                // Speed 자리: PID 후미[5..6] → SID 후미[4..5](Comp Test 제거) 순으로 자리 판독.
+                // 문자열 검색은 Comp Type·Test("CP" 등)에 먼저 걸려 오판하므로 자리로 못 찾을 때만 사용
+                string tail = suffix.Split('-')[0].ToUpperInvariant();
+                foreach (int pos in new[] { 5, 4 })
+                    if (f.SpeedCode == null && tail.Length >= pos + 2 && SPEED_MAP.ContainsKey(tail.Substring(pos, 2)))
+                        f.SpeedCode = tail.Substring(pos, 2);
+                if (f.SpeedCode == null)
+                    foreach (string code in SPEED_MAP.Keys)
                     {
-                        f.SpeedCode = code;
-                        break;
+                        if (suffix.IndexOf(code, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            f.SpeedCode = code;
+                            break;
+                        }
                     }
-                }
             }
 
             f.Valid = true;
@@ -223,11 +232,15 @@ namespace SPD_Checker.Logic
             switch (char.ToUpperInvariant(dramMfrCode))
             {
                 case 'S':
-                case 'G': return "S1";
+                case 'G':
+                case 'V':
+                case 'P': return "S1";
                 case 'H': return "S2";
                 case 'M': return "S3";
                 case 'C': return "S6";
-                case 'N': return "S9";
+                case 'N':
+                case 'Y':
+                case 'Z': return "S9";
                 default:  return "S?";
             }
         }
@@ -241,7 +254,7 @@ namespace SPD_Checker.Logic
             char gen = char.ToUpperInvariant(f.CompGen);
             if (gen < 'A' || gen > 'Z') return 0xFF;          // 없음/무효 → 미제공
             char mfr = char.ToUpperInvariant(f.DramMfrCode);
-            bool samsung = mfr == 'G' || mfr == 'S';
+            bool samsung = "GSVP".IndexOf(mfr) >= 0;   // V·P = GIGA S1
             bool hynix   = mfr == 'H';
             if (samsung && gen == 'B') return 0x95;           // 예외 (벤더 정의)
             if (hynix   && gen == 'M') return 0xFF;           // 예외 (벤더 정의)
@@ -258,7 +271,7 @@ namespace SPD_Checker.Logic
             if (!f.Valid)
                 return null;
 
-            string speed = f.SpeedCode ?? "??";
+            string speed = f.SpeedCode == "WP" ? "WM" : f.SpeedCode ?? "??";   // WP는 WM과 SPD 같음 → WM 템플릿
             return $"TPL_{f.DimmType}{f.DensityCode}" +
                    $"{f.BankCode}{f.CompositionCode}{f.DieDensityCode}{f.RankCode}_{speed}.sp5";
         }
@@ -295,7 +308,7 @@ namespace SPD_Checker.Logic
             // 색상: PCB 코드(tail[7])의 실제 색. 색 정보 없는 코드(0 No Ass'y, G/K Hammer)는 DRAM Type 기본값
             char pcb   = char.ToUpperInvariant(tail[7]);
             char color = "126".IndexOf(pcb) >= 0      ? 'G'
-                       : "345789ABC".IndexOf(pcb) >= 0 ? 'B'
+                       : "345789ABCD".IndexOf(pcb) >= 0 ? 'B'
                        : (char.ToUpperInvariant(head[2]) == '4' ? 'G' : 'B');
 
             var sb = new StringBuilder(12);
@@ -319,12 +332,15 @@ namespace SPD_Checker.Logic
         private const string ALLOW_COMP     = "486A";   // A = X8 (x4→x8 럽쳐, Rev.32.1)
         private const string ALLOW_DIE      = "48AHBXY"; // X = 16Gb DDP(8Gb×2) / Y = 32Gb DDP(16Gb×2), Rev.32.1
         private const string ALLOW_RANK     = "012";
-        private const string ALLOW_IC       = "SGHMCN";
+        private const string ALLOW_IC       = "SGVPHMCN";   // V·P = GIGA S1 (생성기 module_ic_brand)
+        private const string ALLOW_IC_MFG   = "SGVPHMCNYZ"; // XM·ZM 임가공: + Y·Z = Nanya PX83·XX8E (module_ic_brand_tm)
+        private const string ALLOW_COMPTYPE_MFG = "012345678"; // XM·ZM 임가공 Comp Type (manufacturing_comp_type)
+        private const string ALLOW_VENDOR_MFG   = "XAUEG";     // XM·ZM Vendor (vendor_tm)
         private const string ALLOW_COMPTYPE = "PUNHMCDGTFEQWJAXYZ";
-        private const string ALLOW_COMPTEST = "RSAWG1245";
-        private const string ALLOW_SMT      = "0RETGYDL1245";
-        private const string ALLOW_TEST     = "0RTGYDL1245S";
-        private const string ALLOW_PCB      = "0123456789ABCGK"; // C = BP PCB (Black, 10Layer), Rev.32.2
+        private const string ALLOW_COMPTEST = "RSAWTGKYDL12345"; // 생성기 tester 표
+        private const string ALLOW_SMT      = "0RSAWTGKYDL12345E"; // 0 + 생성기 tester 표 (E는 구형 유지)
+        private const string ALLOW_TEST     = "0RSAWTGKYDL12345";  // 0 + 생성기 tester 표
+        private const string ALLOW_PCB      = "0123456789ABCDGK"; // D = BP PCB (Black, x4 7.5x11.5) // C = BP PCB (Black, 10Layer), Rev.32.2
         private const string ALLOW_VENDOR   = "SGBA";
         private static readonly HashSet<string> DENSITY_SET =
             new HashSet<string>(StringComparer.Ordinal) { "1G", "2G", "4G", "8G", "AG", "3G", "BG", "6G", "CG", "DG" };
@@ -346,8 +362,9 @@ namespace SPD_Checker.Logic
                 return "Speed 코드를 찾을 수 없음 — 체계 불일치";
 
             // HEAD 자리별 허용값
-            if (f.Sourcing != "RM" && f.Sourcing != "TM" && f.Sourcing != "CM" && f.Sourcing != "BM")
-                return $"Sourcing '{f.Sourcing}' 무효 (RM/TM/CM/BM)";
+            bool mfg = IsMfgSourcing(f.Sourcing);
+            if (f.Sourcing != "RM" && f.Sourcing != "TM" && f.Sourcing != "CM" && f.Sourcing != "BM" && !mfg)
+                return $"Sourcing '{f.Sourcing}' 무효 (RM/TM/CM/BM/XM/ZM)";
             if (ALLOW_DRAMTYPE.IndexOf(f.DramTypeCode) < 0) return $"DRAM Type '{f.DramTypeCode}' 무효 (4/R)";
             if (ALLOW_DIMM.IndexOf(f.DimmType) < 0)         return $"DIMM Type '{f.DimmType}' 무효 (S/D/G/C/R)";
             if (!DENSITY_SET.Contains(f.DensityCode))       return $"Density '{f.DensityCode}' 무효";
@@ -376,20 +393,20 @@ namespace SPD_Checker.Logic
                 return "후미(IC~PCB) 구조 부족 — 체계 불일치";
 
             // TAIL 자리별 허용값 (t[5..6]=Speed는 위 SpeedCode로 검증)
-            if (ALLOW_IC.IndexOf(char.ToUpperInvariant(tail[0])) < 0)       return $"IC Brand '{tail[0]}' 무효 (S/G/H/M/C/N)";
-            if (ALLOW_COMPTYPE.IndexOf(char.ToUpperInvariant(tail[1])) < 0) return $"Comp Type '{tail[1]}' 무효";
+            if ((mfg ? ALLOW_IC_MFG : ALLOW_IC).IndexOf(char.ToUpperInvariant(tail[0])) < 0)             return $"IC Brand '{tail[0]}' 무효";
+            if ((mfg ? ALLOW_COMPTYPE_MFG : ALLOW_COMPTYPE).IndexOf(char.ToUpperInvariant(tail[1])) < 0) return $"Comp Type '{tail[1]}' 무효";
             if (ALLOW_COMPTEST.IndexOf(char.ToUpperInvariant(tail[2])) < 0) return $"Comp Test '{tail[2]}' 무효";
             if (ALLOW_SMT.IndexOf(char.ToUpperInvariant(tail[3])) < 0)      return $"Module SMT '{tail[3]}' 무효";
             if (ALLOW_TEST.IndexOf(char.ToUpperInvariant(tail[4])) < 0)     return $"Module Test '{tail[4]}' 무효";
             if (ALLOW_PCB.IndexOf(char.ToUpperInvariant(tail[7])) < 0)      return $"PCB '{tail[7]}' 무효";
-            if (tail.Length >= 9 && ALLOW_VENDOR.IndexOf(char.ToUpperInvariant(tail[8])) < 0)
-                return $"Vendor '{tail[8]}' 무효 (S/G/B/A)";
+            if (tail.Length >= 9 && (mfg ? ALLOW_VENDOR_MFG : ALLOW_VENDOR).IndexOf(char.ToUpperInvariant(tail[8])) < 0)
+                return $"Vendor '{tail[8]}' 무효";
             // Purchaser 규칙: 외주(TM/BM)=t[9] V/H/A 필수 / 자사(RM/CM)=t[9]~는 특수코드 자리.
             // 자사에서 'A'는 Special Code 1(Table 2)과 겹쳐 특수코드로 해석, V/H는 특수코드에 없으므로 Purchaser → 차단
             bool third = f.Sourcing == "TM" || f.Sourcing == "BM";
             char t9    = tail.Length >= 10 ? char.ToUpperInvariant(tail[9]) : '\0';
             if (third  && (t9 == '\0' || "VHA".IndexOf(t9) < 0)) return "외주(TM/BM) Part는 Purchaser(V/H/A) 자리가 필요합니다";
-            if (!third && (t9 == 'V' || t9 == 'H'))             return "자사(RM/CM) Part는 Purchaser가 없어야 합니다";
+            if (!third && !mfg && (t9 == 'V' || t9 == 'H'))             return "자사(RM/CM) Part는 Purchaser가 없어야 합니다";
 
             if (BuildSid(clean) == null)
                 return "SID 변환 불가 — 체계 불일치";
@@ -436,8 +453,13 @@ namespace SPD_Checker.Logic
                 table1 = char.ToUpperInvariant(tail[8]) == 'A' && sp[0] == 'A';
                 sp = sp.Substring(1);
             }
+            else if (IsMfgSourcing(src) && sp.Length > 0 && "HAUE".IndexOf(sp[0]) >= 0)
+                sp = sp.Substring(1);                      // XM·ZM Purchaser (purchaser_tm, 없음 가능)
             return sp;
         }
+
+        // XM·ZM = 임가공 모듈 (TM PART 규칙). SID는 접두 그대로 (ERP 예: ZMRDAG58A1A-Y8RRQKB)
+        internal static bool IsMfgSourcing(string src) => src == "XM" || src == "ZM";
 
         // 접미사 제거 후 TAIL(첫 '-' ~ 둘째 '-' 이전) + Sourcing
         private static string PidTail(string pid, out string sourcing)
