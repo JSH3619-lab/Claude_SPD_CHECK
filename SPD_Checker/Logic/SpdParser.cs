@@ -285,6 +285,16 @@ namespace SPD_Checker.Logic
         //     [9]Purchaser 이후(Purchaser·특수코드·0Y) 전부 제거
         //     (2026-09-09 영업 공지: 영업코드 Purchaser 구분자(H,V 등) 제거)
         //   형식 미달 시 null 반환 (호출부에서 PID로 fallback)
+        // 0Y(Retest) 파일 전용 SID: 0Y 붙은 PID 가 sidOverride 에 있으면 그 값, 없으면 null (→ 호출부는 0Y 뗀 PID 로 BuildSid)
+        // ERP 가 0Y 영업코드를 원래 파트와 다르게 준 경우 (2026-11-30, RMRDBG58A2P-SPWYSWM1SR0Y → SPYYWMB, 원래 파트 SPRRWMB)
+        public static string SidOverride0Y(string fileName)
+        {
+            string n = Path.GetFileNameWithoutExtension(fileName ?? "").Trim();
+            if (n.EndsWith("-TN", StringComparison.OrdinalIgnoreCase)) n = n.Substring(0, n.Length - 3);
+            return n.EndsWith("0Y", StringComparison.OrdinalIgnoreCase)
+                && RulesConfig.SidOverride.TryGetValue(n, out var sid) ? sid : null;
+        }
+
         // 예: TMRDAG58A1A-NYWRRQK7GH0Y → RMRDAG58A1A-NYRRQKB
         public static string BuildSid(string pid)
         {

@@ -3,6 +3,16 @@
 SPD Studio(GUI `SPD_Studio.exe`) / SPD Studio CLI(`SPD_Studio.Cli.exe`) 변경 이력. 최신이 맨 위.
 버전 규칙은 `CLAUDE.md` "버전·커밋·빌드" 절. v2.6 이전 이력은 `git log`와 `CLAUDE.md` Phase 표 참조.
 
+## 2.9.1 - 2026-11-30
+
+`sidOverride`에 0Y(Retest) 전용 항목 허용
+
+- 지금까지 Check·Fix는 파일명에서 0Y를 떼고 SID를 찾아서 0Y와 원래 파트가 같은 SID를 썼음. ERP가 0Y 영업코드를 원래 파트와 다르게 준 경우 맞출 수 없었음
+- 0Y 붙은 PID가 `sidOverride`에 있으면 그 SID를 먼저 씀(Check·Fix·Editor). 목록에 없으면 이전과 같음
+- 항목 2개 추가 (ERP 영업코드 기준, Repair 1차): `RMRDBG58A2P-SPWYSWM1SR` → `RMRDBG58A2P-SPRRWMB`, `RMRDBG58A2P-SPWYSWM1SR0Y` → `RMRDBG58A2P-SPYYWMB`
+- `publish\rules.json`에 `sidOverride` 키를 새로 넣음(ZM 2건 포함 4건). 현장 PC의 rules.json에 이 키가 없으면 코드 기본값(같은 4건) 사용
+- 회귀: 212 D5 227개 결과 변화 없음(PASS 151·FAIL 62·INCOMPLETE 14, `SPWYSWM1SR` 원래 파트 항목 포함 기준)
+
 ## 2.9.0 - 2026-11-25
 
 업체 요청 SID 목록 (`rules.json` `identity.sidOverride`)

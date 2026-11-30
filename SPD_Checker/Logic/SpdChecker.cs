@@ -250,7 +250,8 @@ namespace SPD_Checker.Logic
 
             string actualTrim = Encoding.ASCII.GetString(pnBytes).TrimEnd('\x20', '\x00');
             // 파일명은 PID, SPD 내부 Part No 자리에는 SID가 들어가야 함 → SID로 비교
-            string expectedSid = SpdParser.BuildSid(expectedPartNumber) ?? expectedPartNumber;
+            string expectedSid = SpdParser.SidOverride0Y(fileName)
+                              ?? SpdParser.BuildSid(expectedPartNumber) ?? expectedPartNumber;
             bool   pass       = string.Equals(expectedSid, actualTrim, StringComparison.Ordinal);
             string hexDump    = BitConverter.ToString(pnBytes).Replace("-", " ");
 

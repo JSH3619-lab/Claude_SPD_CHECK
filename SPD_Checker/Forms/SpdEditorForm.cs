@@ -747,7 +747,7 @@ namespace SPD_Checker.Forms
             if (_filePath != null && !_ddr4)
             {
                 string pidName    = SpdParser.StripSuffix(Path.GetFileNameWithoutExtension(_filePath));
-                string expectedPn = SpdParser.BuildSid(pidName) ?? pidName;
+                string expectedPn = SpdParser.SidOverride0Y(_filePath) ?? SpdParser.BuildSid(pidName) ?? pidName;
                 string actualPn   = Encoding.ASCII.GetString(_data,
                     SpdParser.PART_NUMBER_OFFSET, SpdParser.PART_NUMBER_LENGTH).TrimEnd(' ', '\0');
                 bool pnPass = string.Equals(expectedPn, actualPn, StringComparison.OrdinalIgnoreCase);
@@ -789,7 +789,7 @@ namespace SPD_Checker.Forms
         {
             if (_filePath == null) return null;
             string pid = SpdParser.StripSuffix(Path.GetFileNameWithoutExtension(_filePath));
-            string sid = SpdParser.BuildSid(pid);
+            string sid = SpdParser.SidOverride0Y(_filePath) ?? SpdParser.BuildSid(pid);
             return sid != null && string.Equals(sid, GetPartNumberFromBytes(), StringComparison.OrdinalIgnoreCase) ? pid : null;
         }
 

@@ -154,6 +154,9 @@ namespace SPD_Checker.Logic
                     // 2026-11-25 RMHK 요청: 라모스 로고 라벨 PN 으로 부착 (ERP 영업코드 변경)
                     new SidDto { pid = "ZMRDAG58A1A-Y8SRRQK7GH", sid = "RMRDAG58A1A-NYRRQKB", note = "RMHK 요청 라벨 PN (2026-11-25)" },
                     new SidDto { pid = "ZMRDAG58A1A-Z8SRRQK7GH", sid = "RMRDAG58A1A-NZRRQKB", note = "RMHK 요청 라벨 PN (2026-11-25)" },
+                    // 2026-11-30 Repair 1차: ERP 영업코드가 BuildSid 규칙과 다르고, 0Y 도 원래 파트와 다름 (0Y 키는 SidOverride0Y 가 조회)
+                    new SidDto { pid = "RMRDBG58A2P-SPWYSWM1SR",   sid = "RMRDBG58A2P-SPRRWMB", note = "ERP 영업코드 기준, Repair 1차 (2026-11-30)" },
+                    new SidDto { pid = "RMRDBG58A2P-SPWYSWM1SR0Y", sid = "RMRDBG58A2P-SPYYWMB", note = "ERP 영업코드 기준, Repair 1차 0Y (2026-11-30)" },
                 }
             }
         };
