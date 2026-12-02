@@ -356,7 +356,7 @@ namespace SPD_Checker.Logic
         private const string ALLOW_PCB      = "0123456789ABCDGK"; // D = BP PCB (Black, x4 7.5x11.5) // C = BP PCB (Black, 10Layer), Rev.32.2
         private const string ALLOW_VENDOR   = "SGBA";
         private static readonly HashSet<string> DENSITY_SET =
-            new HashSet<string>(StringComparer.Ordinal) { "1G", "2G", "4G", "8G", "AG", "3G", "BG", "6G", "CG", "DG" };
+            new HashSet<string>(StringComparer.Ordinal) { "1G", "2G", "4G", "8G", "AG", "3G", "BG", "6G", "CG", "DG", "RG", "SG", "TG" }; // RG·SG·TG = 24·48·96GB (2026-12-02, 3G·6G 는 옛 파일 검사용)
         // CompGen(#9)은 표가 'M,A,B,C,D,E,F,G…'로 열려 있어 A~Z 영문자 전체 허용
 
         // ── Part 체계 검증 (AutoGen 생성 차단용) ─────────────────────────────

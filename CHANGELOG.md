@@ -3,6 +3,14 @@
 SPD Studio(GUI `SPD_Studio.exe`) / SPD Studio CLI(`SPD_Studio.Cli.exe`) 변경 이력. 최신이 맨 위.
 버전 규칙은 `CLAUDE.md` "버전·커밋·빌드" 절. v2.6 이전 이력은 `git log`와 `CLAUDE.md` Phase 표 참조.
 
+## 2.9.2 - 2026-12-02
+
+모듈 용량 코드 `RG`·`SG`·`TG` 허용 (파트 체계 변경, 생성기 1.6.14)
+
+- `RG` = 24GB, `SG` = 48GB, `TG` = 96GB. 숫자 `3G`·`6G`는 LP 3GB·6GB와 ERP Product Den.·MID에서 구분이 안 돼 모듈에서는 더 쓰지 않음
+- `3G`·`6G`는 옛 파일 검사용으로 남김 (`ZMRR6G54H1D` 등)
+- 체계 허용 목록(SpdParser)·Module Density 대응표(SpdChecker)·Editor Density 콤보에 추가
+
 ## 2.9.1 - 2026-11-30
 
 `sidOverride`에 0Y(Retest) 전용 항목 허용

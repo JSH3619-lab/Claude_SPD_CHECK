@@ -73,6 +73,7 @@
 | Ver | v2.7.0 — PCB `C`(Rev.32.2) + CLI + Editor DDR4. 버전 단일 출처(csproj 4값) + `CHANGELOG.md` + 버전·커밋·빌드 규칙(§1-1) 도입 | ✅ 완료 |
 | Ver | v2.9.0 — 업체 요청 SID 목록(`rules.json` `sidOverride`, ZM Nanya 임가공 → RM 라벨 PN 2건) | ✅ 완료 (→ CHANGELOG.md) |
 | Ver | v2.9.1 — `sidOverride` 0Y 전용 항목(0Y 붙은 PID 먼저 조회) + Repair 1차 `RMRDBG58A2P-SPWYSWM1SR`·`0Y` ERP 영업코드 2건 | ✅ 완료 (→ CHANGELOG.md) |
+| Ver | v2.9.2 — 모듈 용량 코드 `RG`(24GB)·`SG`(48GB)·`TG`(96GB) 허용 (3G·6G 는 옛 파일 검사용 유지) | ✅ 완료 (→ CHANGELOG.md) |
 | Ver | v2.8.0 — 생성기 specs 코드표 정렬: Speed 자리 판독(WP→CP 오판 수정) + WP + XM·ZM 임가공 + IC Brand V·P·Y·Z + PCB D + Comp Test·SMT·Test 확장 + 템플릿 4개 | ✅ 완료 (→ CHANGELOG.md) |
 
 ### XMP 3.0 검증 항목 (Phase XMP 세부)

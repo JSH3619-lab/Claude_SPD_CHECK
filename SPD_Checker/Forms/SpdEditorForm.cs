@@ -298,7 +298,7 @@ namespace SPD_Checker.Forms
             _dimmTypeCombo   = MakePartCombo(new[] { "S (SODIMM)", "D (UDIMM)", "G (Gaming)", "R (RDIMM)", "C (Comp)" });
             AddPartInfoRow(grid, row++, "DIMM Type",   _dimmTypeCombo);
 
-            _densityCombo    = MakePartCombo(new[] { "1G", "2G", "4G", "8G", "AG (16G)", "3G (24G)", "BG (32G)", "6G (48G)", "CG (64G)", "DG (128G)" });
+            _densityCombo    = MakePartCombo(new[] { "1G", "2G", "4G", "8G", "AG (16G)", "3G (24G)", "BG (32G)", "6G (48G)", "CG (64G)", "DG (128G)", "RG (24G)", "SG (48G)", "TG (96G)" });
             AddPartInfoRow(grid, row++, "Density",     _densityCombo);
 
             _bankCombo       = MakePartCombo(new[] { "4 (16Bk/1.2V)", "5 (32Bk/1.1V)", "6 (32Bk/1.35V)", "7 (32Bk/1.4V)", "8 (32Bk/1.25V)" });
